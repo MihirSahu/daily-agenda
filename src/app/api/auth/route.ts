@@ -1,15 +1,27 @@
 import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { getUser, createUser } from "@/lib/db";
 import { hashPassword, verifyPassword, createSession } from "@/lib/auth";
 
-export async function POST(request) {
-  const { action, username, password } = await request.json();
+const INVITE_CODE = "your-invite-code";
+
+export async function POST(request: NextRequest) {
+  const { action, username, password, inviteCode } = await request.json();
+
+  if (action === "logout") {
+    const res = NextResponse.json({ ok: true });
+    res.cookies.delete("schedule_session");
+    return res;
+  }
 
   if (!username || !password) {
     return NextResponse.json({ error: "Username and password required" }, { status: 400 });
   }
 
   if (action === "register") {
+    if (inviteCode !== INVITE_CODE) {
+      return NextResponse.json({ error: "Invalid invite code" }, { status: 403 });
+    }
     const existing = getUser(username);
     if (existing) {
       return NextResponse.json({ error: "User already exists" }, { status: 409 });
@@ -44,12 +56,6 @@ export async function POST(request) {
       maxAge: 60 * 60 * 24 * 30,
       sameSite: "lax",
     });
-    return res;
-  }
-
-  if (action === "logout") {
-    const res = NextResponse.json({ ok: true });
-    res.cookies.delete("schedule_session");
     return res;
   }
 

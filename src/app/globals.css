@@ -1,3 +1,50 @@
+:root {
+  --bg: #fafaf8;
+  --bg-card: #fff;
+  --bg-card-border: #eee;
+  --text: #2a2a2a;
+  --text-secondary: #888;
+  --text-tertiary: #aaa;
+  --text-heading: #1a1a1a;
+  --text-muted: #555;
+  --border: #ddd;
+  --border-hover: #bbb;
+  --btn-bg: #2a2a2a;
+  --btn-text: #fafaf8;
+  --btn-hover: #444;
+  --input-focus: #2a2a2a;
+  --error-bg: #fef2f2;
+  --error-text: #c53030;
+  --progress-track: #f0f0ef;
+  --checkbox-border: #ccc;
+  --streak-empty: #f0f0ef;
+  --streak-none: #e0e0de;
+  color-scheme: light dark;
+}
+
+html.dark {
+  --bg: #121212;
+  --bg-card: #1e1e1e;
+  --bg-card-border: #2a2a2a;
+  --text: #e0e0e0;
+  --text-secondary: #999;
+  --text-tertiary: #777;
+  --text-heading: #f0f0f0;
+  --text-muted: #bbb;
+  --border: #333;
+  --border-hover: #555;
+  --btn-bg: #e0e0e0;
+  --btn-text: #121212;
+  --btn-hover: #ccc;
+  --input-focus: #e0e0e0;
+  --error-bg: #2d1515;
+  --error-text: #f87171;
+  --progress-track: #2a2a2a;
+  --checkbox-border: #555;
+  --streak-empty: #2a2a2a;
+  --streak-none: #333;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -6,8 +53,8 @@
 
 body {
   font-family: "IBM Plex Mono", "SF Mono", "Fira Code", monospace;
-  background: #fafaf8;
-  color: #2a2a2a;
+  background: var(--bg);
+  color: var(--text);
   min-height: 100vh;
 }
 
@@ -21,8 +68,8 @@ body {
 }
 
 .login-card {
-  background: #fff;
-  border: 1.5px solid #ddd;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
   border-radius: 12px;
   padding: 40px;
   width: 100%;
@@ -35,11 +82,12 @@ body {
   font-weight: 700;
   margin-bottom: 8px;
   letter-spacing: -0.5px;
+  color: var(--text-heading);
 }
 
 .login-card p {
   font-size: 13px;
-  color: #888;
+  color: var(--text-secondary);
   margin-bottom: 28px;
 }
 
@@ -51,7 +99,7 @@ body {
   display: block;
   font-size: 11px;
   font-weight: 600;
-  color: #888;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 1px;
   margin-bottom: 6px;
@@ -60,23 +108,25 @@ body {
 .form-group input {
   width: 100%;
   padding: 10px 14px;
-  border: 1.5px solid #ddd;
+  border: 1.5px solid var(--border);
   border-radius: 8px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
   transition: border-color 0.2s;
+  background: var(--bg-card);
+  color: var(--text);
 }
 
 .form-group input:focus {
-  border-color: #2a2a2a;
+  border-color: var(--input-focus);
 }
 
 .btn-primary {
   width: 100%;
   padding: 12px;
-  background: #2a2a2a;
-  color: #fafaf8;
+  background: var(--btn-bg);
+  color: var(--btn-text);
   border: none;
   border-radius: 8px;
   font-family: inherit;
@@ -89,7 +139,7 @@ body {
 }
 
 .btn-primary:hover {
-  background: #444;
+  background: var(--btn-hover);
 }
 
 .btn-primary:disabled {
@@ -102,7 +152,7 @@ body {
   text-align: center;
   margin-top: 16px;
   font-size: 12px;
-  color: #888;
+  color: var(--text-secondary);
   cursor: pointer;
   background: none;
   border: none;
@@ -111,8 +161,8 @@ body {
 }
 
 .error-msg {
-  background: #fef2f2;
-  color: #c53030;
+  background: var(--error-bg);
+  color: var(--error-text);
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 12px;
@@ -138,14 +188,29 @@ body {
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.5px;
-  color: #1a1a1a;
+  color: var(--text-heading);
 }
 
 .app-header .subtitle {
   font-size: 13px;
-  color: #888;
+  color: var(--text-secondary);
   margin-top: 4px;
   letter-spacing: 0.5px;
+}
+
+.btn-theme {
+  padding: 8px 10px;
+  font-size: 14px;
+  background: none;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  line-height: 1;
+}
+
+.btn-theme:hover {
+  border-color: var(--border-hover);
 }
 
 .btn-logout {
@@ -153,9 +218,9 @@ body {
   font-size: 11px;
   font-family: inherit;
   font-weight: 600;
-  color: #888;
+  color: var(--text-secondary);
   background: none;
-  border: 1.5px solid #ddd;
+  border: 1.5px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
   letter-spacing: 0.5px;
@@ -163,8 +228,8 @@ body {
 }
 
 .btn-logout:hover {
-  color: #555;
-  border-color: #bbb;
+  color: var(--text-muted);
+  border-color: var(--border-hover);
 }
 
 /* Date nav */
@@ -178,16 +243,17 @@ body {
 .date-nav button {
   padding: 8px 12px;
   font-size: 16px;
-  background: #fff;
-  border: 1.5px solid #ddd;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.2s;
   line-height: 1;
+  color: var(--text);
 }
 
 .date-nav button:hover {
-  border-color: #bbb;
+  border-color: var(--border-hover);
 }
 
 .date-nav .date-display {
@@ -199,8 +265,8 @@ body {
 }
 
 .date-nav .today-badge {
-  background: #2a2a2a;
-  color: #fafaf8;
+  background: var(--btn-bg);
+  color: var(--btn-text);
   font-size: 10px;
   padding: 2px 8px;
   border-radius: 4px;
@@ -214,10 +280,12 @@ body {
   display: flex;
   gap: 0;
   margin-bottom: 24px;
-  border: 1.5px solid #ddd;
+  border: 1.5px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
   width: fit-content;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .day-type-btn {
@@ -228,10 +296,10 @@ body {
   border: none;
   cursor: pointer;
   background: transparent;
-  color: #888;
+  color: var(--text-secondary);
   letter-spacing: 0.5px;
   transition: all 0.2s;
-  border-right: 1px solid #ddd;
+  border-right: 1px solid var(--border);
 }
 
 .day-type-btn:last-child {
@@ -239,17 +307,17 @@ body {
 }
 
 .day-type-btn.active {
-  background: #2a2a2a;
-  color: #fafaf8;
+  background: var(--btn-bg);
+  color: var(--btn-text);
 }
 
 /* Progress bar */
 .progress-bar-container {
   margin-bottom: 24px;
   padding: 16px;
-  background: #fff;
+  background: var(--bg-card);
   border-radius: 10px;
-  border: 1px solid #eee;
+  border: 1px solid var(--bg-card-border);
 }
 
 .progress-label {
@@ -261,16 +329,16 @@ body {
 
 .progress-label .count {
   font-weight: 600;
-  color: #2a2a2a;
+  color: var(--text);
 }
 
 .progress-label .pct {
-  color: #888;
+  color: var(--text-secondary);
 }
 
 .progress-track {
   height: 8px;
-  background: #f0f0ef;
+  background: var(--progress-track);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -299,6 +367,10 @@ body {
   filter: brightness(0.97);
 }
 
+html.dark .checklist-item:hover {
+  filter: brightness(1.1);
+}
+
 .checklist-item.checked {
   opacity: 0.55;
 }
@@ -308,7 +380,7 @@ body {
   height: 22px;
   min-width: 22px;
   border-radius: 6px;
-  border: 2px solid #ccc;
+  border: 2px solid var(--checkbox-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -358,7 +430,7 @@ body {
 
 .item-time {
   font-size: 11px;
-  color: #aaa;
+  color: var(--text-tertiary);
   margin-top: 3px;
 }
 
@@ -366,9 +438,9 @@ body {
 .history-section {
   margin-top: 32px;
   padding: 16px;
-  background: #fff;
+  background: var(--bg-card);
   border-radius: 10px;
-  border: 1px solid #eee;
+  border: 1px solid var(--bg-card-border);
 }
 
 .history-section h3 {
@@ -376,7 +448,7 @@ body {
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 12px;
-  color: #555;
+  color: var(--text-muted);
 }
 
 .streak-grid {
@@ -394,12 +466,12 @@ body {
   justify-content: center;
   font-size: 9px;
   font-weight: 600;
-  color: #aaa;
+  color: var(--text-tertiary);
   transition: all 0.2s;
 }
 
 .streak-cell.today {
-  outline: 2px solid #2a2a2a;
+  outline: 2px solid var(--text);
   outline-offset: -1px;
 }
 
@@ -410,7 +482,7 @@ body {
   justify-content: center;
   min-height: 100vh;
   font-size: 14px;
-  color: #888;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 480px) {
@@ -418,8 +490,26 @@ body {
     padding: 20px 16px;
   }
 
+  .login-card {
+    padding: 28px;
+  }
+
+  .date-nav button {
+    padding: 10px 14px;
+  }
+
   .day-type-btn {
     padding: 8px 12px;
     font-size: 11px;
+  }
+
+  .checklist-item {
+    padding: 14px 16px;
+  }
+
+  .streak-cell {
+    width: 32px;
+    height: 32px;
+    font-size: 10px;
   }
 }
