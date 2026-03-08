@@ -2,7 +2,32 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 
-const WEEKDAY_GYM = [
+interface ScheduleItem {
+  time: string;
+  label: string;
+  icon: string;
+  type: string;
+}
+
+interface TypeColor {
+  bg: string;
+  text: string;
+  accent: string;
+}
+
+interface StreakDay {
+  date: Date;
+  dateStr: string;
+  pct: number;
+  hasData: boolean;
+}
+
+interface HistoryEntry {
+  dayType: string;
+  checked: Record<string, boolean>;
+}
+
+const WEEKDAY_GYM: ScheduleItem[] = [
   { time: "7:00–7:10 AM", label: "Wake Up + Hydrate", icon: "☀️", type: "routine" },
   { time: "7:10–8:10 AM", label: "Workout", icon: "💪", type: "fitness" },
   { time: "8:10–8:40 AM", label: "Shower + Get Ready", icon: "🚿", type: "routine" },
@@ -18,7 +43,7 @@ const WEEKDAY_GYM = [
   { time: "10:40–11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
 ];
 
-const WEEKDAY_BOULDER = [
+const WEEKDAY_BOULDER: ScheduleItem[] = [
   { time: "7:00–7:20 AM", label: "Wake Up + Get Ready", icon: "☀️", type: "routine" },
   { time: "7:20–8:30 AM", label: "Personal Projects (AM)", icon: "🛠️", type: "projects" },
   { time: "8:30–9:00 AM", label: "Breakfast + Coffee", icon: "🍳", type: "meals" },
@@ -36,7 +61,7 @@ const WEEKDAY_BOULDER = [
   { time: "10:40–11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
 ];
 
-const WEEKEND = [
+const WEEKEND: ScheduleItem[] = [
   { time: "7:00–7:15 AM", label: "Wake Up + Hydrate", icon: "☀️", type: "routine" },
   { time: "7:15–8:15 AM", label: "Workout", icon: "💪", type: "fitness" },
   { time: "8:15–8:45 AM", label: "Shower + Get Ready", icon: "🚿", type: "routine" },
@@ -52,13 +77,13 @@ const WEEKEND = [
   { time: "10:45–11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
 ];
 
-const SCHEDULES = {
+const SCHEDULES: Record<string, { data: ScheduleItem[]; label: string; sub: string }> = {
   gym: { data: WEEKDAY_GYM, label: "Gym Day", sub: "2–3x/wk" },
   boulder: { data: WEEKDAY_BOULDER, label: "Boulder Day", sub: "2–3x/wk" },
   weekend: { data: WEEKEND, label: "Weekend", sub: "Sat–Sun" },
 };
 
-const TYPE_COLORS = {
+const LIGHT_TYPE_COLORS: Record<string, TypeColor> = {
   routine: { bg: "#f0f0ef", text: "#6b6b6b", accent: "#a0a0a0" },
   fitness: { bg: "#fef3e2", text: "#b5651d", accent: "#e8943a" },
   meals: { bg: "#f0f7ee", text: "#4a7c3f", accent: "#6aad5a" },
@@ -70,11 +95,23 @@ const TYPE_COLORS = {
   free: { bg: "#fdf0f4", text: "#a05070", accent: "#d06a90" },
 };
 
-function formatDate(date) {
+const DARK_TYPE_COLORS: Record<string, TypeColor> = {
+  routine: { bg: "#2a2a28", text: "#b0b0b0", accent: "#777" },
+  fitness: { bg: "#2e2418", text: "#e8a85a", accent: "#c97a2a" },
+  meals: { bg: "#1c2e1a", text: "#7cc06f", accent: "#5a9a4f" },
+  work: { bg: "#1a2240", text: "#8eaadd", accent: "#5b7ec2" },
+  transit: { bg: "#261e30", text: "#b8a0cc", accent: "#8e75a8" },
+  projects: { bg: "#2e2a15", text: "#ddbf55", accent: "#b89830" },
+  growth: { bg: "#1a2e2e", text: "#6fc0c0", accent: "#4a9999" },
+  sleep: { bg: "#1e1e30", text: "#9999d0", accent: "#6666aa" },
+  free: { bg: "#301a22", text: "#d88aa5", accent: "#b85a78" },
+};
+
+function formatDate(date: Date): string {
   return date.toISOString().split("T")[0];
 }
 
-function displayDate(date) {
+function displayDate(date: Date): string {
   return date.toLocaleDateString("en-US", {
     weekday: "long",
     month: "short",
@@ -82,18 +119,19 @@ function displayDate(date) {
   });
 }
 
-function isToday(date) {
+function isToday(date: Date): boolean {
   const today = new Date();
   return formatDate(date) === formatDate(today);
 }
 
-function getDefaultDayType(date) {
+function getDefaultDayType(date: Date): string {
   const day = date.getDay();
   if (day === 0 || day === 6) return "weekend";
+  if (day === 2 || day === 4) return "boulder";
   return "gym";
 }
 
-function getProgressColor(pct) {
+function getProgressColor(pct: number): string {
   if (pct >= 80) return "#4a7c3f";
   if (pct >= 50) return "#c9a83e";
   if (pct >= 25) return "#e8943a";
@@ -102,14 +140,31 @@ function getProgressColor(pct) {
 
 export default function HomePage() {
   const router = useRouter();
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState<string | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [dayType, setDayType] = useState(getDefaultDayType(new Date()));
-  const [checked, setChecked] = useState({});
-  const [history, setHistory] = useState({});
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [history, setHistory] = useState<Record<string, HistoryEntry>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isDark, setIsDark] = useState(false);
 
+  useEffect(() => {
+    const stored = localStorage.getItem("theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const dark = stored ? stored === "dark" : prefersDark;
+    setIsDark(dark);
+    document.documentElement.classList.toggle("dark", dark);
+  }, []);
+
+  function toggleTheme() {
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    localStorage.setItem("theme", next ? "dark" : "light");
+  }
+
+  const TYPE_COLORS = isDark ? DARK_TYPE_COLORS : LIGHT_TYPE_COLORS;
   const dateStr = formatDate(currentDate);
   const schedule = SCHEDULES[dayType].data;
   const checkedCount = Object.values(checked).filter(Boolean).length;
@@ -129,7 +184,7 @@ export default function HomePage() {
   }, [router]);
 
   // Load checklist for date
-  const loadChecklist = useCallback(async (date) => {
+  const loadChecklist = useCallback(async (date: Date) => {
     try {
       const res = await fetch(`/api/checklist?date=${formatDate(date)}`);
       const data = await res.json();
@@ -164,7 +219,7 @@ export default function HomePage() {
   }, [user, currentDate, loadChecklist, loadHistory]);
 
   // Save checklist
-  async function saveChecklist(newChecked, newDayType) {
+  async function saveChecklist(newChecked: Record<string, boolean>, newDayType?: string) {
     setSaving(true);
     try {
       await fetch("/api/checklist", {
@@ -184,19 +239,19 @@ export default function HomePage() {
     }
   }
 
-  function toggleItem(index) {
+  function toggleItem(index: number) {
     const newChecked = { ...checked, [index]: !checked[index] };
     setChecked(newChecked);
     saveChecklist(newChecked);
   }
 
-  function changeDayType(type) {
+  function changeDayType(type: string) {
     setDayType(type);
     setChecked({});
     saveChecklist({}, type);
   }
 
-  function navigateDate(offset) {
+  function navigateDate(offset: number) {
     const newDate = new Date(currentDate);
     newDate.setDate(newDate.getDate() + offset);
     setCurrentDate(newDate);
@@ -216,7 +271,7 @@ export default function HomePage() {
   if (!user) return null;
 
   // Build streak data for last 14 days
-  const streakDays = [];
+  const streakDays: StreakDay[] = [];
   for (let i = 13; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
@@ -239,9 +294,18 @@ export default function HomePage() {
           <h1>Daily Checklist</h1>
           <div className="subtitle">Hey {user} — check off your day</div>
         </div>
-        <button className="btn-logout" onClick={handleLogout}>
-          Log out
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="btn-theme" onClick={toggleTheme}>
+            {isDark ? "☀️" : "🌙"}
+          </button>
+          <button className="btn-theme" onClick={handleLogout} title="Log out">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", color: "var(--text-secondary)" }}>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Date nav */}
@@ -332,12 +396,12 @@ export default function HomePage() {
         <h3>Last 14 Days</h3>
         <div className="streak-grid">
           {streakDays.map((day) => {
-            let bg = "#f0f0ef";
+            let bg = isDark ? "#2a2a2a" : "#f0f0ef";
             if (day.hasData) {
               if (day.pct >= 80) bg = "#6aad5a";
               else if (day.pct >= 50) bg = "#c9a83e";
               else if (day.pct > 0) bg = "#e8943a";
-              else bg = "#e0e0de";
+              else bg = isDark ? "#333" : "#e0e0de";
             }
             return (
               <div
@@ -368,8 +432,8 @@ export default function HomePage() {
           position: "fixed",
           bottom: 20,
           right: 20,
-          background: "#2a2a2a",
-          color: "#fafaf8",
+          background: isDark ? "#e0e0e0" : "#2a2a2a",
+          color: isDark ? "#121212" : "#fafaf8",
           padding: "8px 16px",
           borderRadius: 8,
           fontSize: 12,

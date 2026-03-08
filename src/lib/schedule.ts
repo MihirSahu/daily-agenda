@@ -1,4 +1,24 @@
-export const WEEKDAY_GYM = [
+export interface ScheduleItem {
+  time: string;
+  end: string;
+  label: string;
+  icon: string;
+  type: string;
+}
+
+export interface ScheduleConfig {
+  data: ScheduleItem[];
+  label: string;
+  sub: string;
+}
+
+export interface TypeColor {
+  bg: string;
+  text: string;
+  accent: string;
+}
+
+export const WEEKDAY_GYM: ScheduleItem[] = [
   { time: "7:00 AM", end: "7:10 AM", label: "Wake Up + Hydrate", icon: "☀️", type: "routine" },
   { time: "7:10 AM", end: "8:10 AM", label: "Workout", icon: "💪", type: "fitness" },
   { time: "8:10 AM", end: "8:40 AM", label: "Shower + Get Ready", icon: "🚿", type: "routine" },
@@ -14,7 +34,7 @@ export const WEEKDAY_GYM = [
   { time: "10:40 PM", end: "11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
 ];
 
-export const WEEKDAY_BOULDER = [
+export const WEEKDAY_BOULDER: ScheduleItem[] = [
   { time: "7:00 AM", end: "7:20 AM", label: "Wake Up + Get Ready", icon: "☀️", type: "routine" },
   { time: "7:20 AM", end: "8:30 AM", label: "Personal Projects (AM)", icon: "🛠️", type: "projects" },
   { time: "8:30 AM", end: "9:00 AM", label: "Breakfast + Coffee", icon: "🍳", type: "meals" },
@@ -32,7 +52,7 @@ export const WEEKDAY_BOULDER = [
   { time: "10:40 PM", end: "11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
 ];
 
-export const WEEKEND = [
+export const WEEKEND: ScheduleItem[] = [
   { time: "7:00 AM", end: "7:15 AM", label: "Wake Up + Hydrate", icon: "☀️", type: "routine" },
   { time: "7:15 AM", end: "8:15 AM", label: "Workout", icon: "💪", type: "fitness" },
   { time: "8:15 AM", end: "8:45 AM", label: "Shower + Get Ready", icon: "🚿", type: "routine" },
@@ -48,13 +68,13 @@ export const WEEKEND = [
   { time: "10:45 PM", end: "11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
 ];
 
-export const SCHEDULES = {
+export const SCHEDULES: Record<string, ScheduleConfig> = {
   gym: { data: WEEKDAY_GYM, label: "Gym Day", sub: "2–3x/wk" },
   boulder: { data: WEEKDAY_BOULDER, label: "Boulder Day", sub: "2–3x/wk" },
   weekend: { data: WEEKEND, label: "Weekend", sub: "Sat–Sun" },
 };
 
-export const TYPE_COLORS = {
+export const TYPE_COLORS: Record<string, TypeColor> = {
   routine: { bg: "#f0f0ef", text: "#6b6b6b", accent: "#a0a0a0" },
   fitness: { bg: "#fef3e2", text: "#b5651d", accent: "#e8943a" },
   meals: { bg: "#f0f7ee", text: "#4a7c3f", accent: "#6aad5a" },
