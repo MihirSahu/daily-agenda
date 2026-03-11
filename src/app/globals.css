@@ -349,6 +349,30 @@ body {
   transition: width 0.4s ease, background 0.4s ease;
 }
 
+.btn-export {
+  padding: 8px 12px;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.btn-export:hover {
+  border-color: var(--border-hover);
+}
+
+.btn-export:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 /* Checklist items */
 .checklist-item {
   display: flex;
@@ -449,6 +473,30 @@ html.dark .checklist-item:hover {
   font-weight: 600;
   margin-bottom: 12px;
   color: var(--text-muted);
+}
+
+.export-section {
+  margin-top: 32px;
+  padding: 16px;
+  background: var(--bg-card);
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+}
+
+.export-section h3 {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--text-muted);
+}
+
+.export-description {
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  text-wrap: pretty;
 }
 
 .streak-grid {

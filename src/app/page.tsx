@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useUser, SignOutButton } from "@clerk/nextjs";
-import { useQuery, useMutation, useConvexAuth } from "convex/react";
+import JSZip from "jszip";
+import { useQuery, useMutation, useConvexAuth, useConvex } from "convex/react";
 import { api } from "../../convex/_generated/api";
 
 interface ScheduleItem {
@@ -15,6 +16,13 @@ interface TypeColor {
   bg: string;
   text: string;
   accent: string;
+}
+
+interface ExportChecklistRecord {
+  date: string;
+  dayType: string;
+  checked: Record<string, boolean>;
+  updatedAt: string;
 }
 
 const WEEKDAY_GYM: ScheduleItem[] = [
@@ -109,6 +117,27 @@ function displayDate(date: Date): string {
   });
 }
 
+function displayLongDate(date: Date): string {
+  return date.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatLocalDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseDateKey(dateStr: string): Date {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 function isToday(date: Date): boolean {
   const today = new Date();
   return formatDate(date) === formatDate(today);
@@ -128,13 +157,77 @@ function getProgressColor(pct: number): string {
   return "#a0a0a0";
 }
 
+function getMonthFolder(date: Date): string {
+  return String(date.getMonth() + 1).padStart(2, "0");
+}
+
+function getWeekFolder(date: Date): string {
+  const weekDate = new Date(date);
+  weekDate.setHours(0, 0, 0, 0);
+  weekDate.setDate(weekDate.getDate() + 3 - ((weekDate.getDay() + 6) % 7));
+
+  const weekOne = new Date(weekDate.getFullYear(), 0, 4);
+  const weekNumber =
+    1 +
+    Math.round(
+      ((weekDate.getTime() - weekOne.getTime()) / 86400000 -
+        3 +
+        ((weekOne.getDay() + 6) % 7)) /
+        7
+    );
+
+  return String(weekNumber).padStart(2, "0");
+}
+
+function buildMarkdownExport(
+  date: Date,
+  scheduleLabel: string,
+  schedule: ScheduleItem[],
+  checked: Record<string, boolean>
+): string {
+  const completedCount = schedule.filter((_, index) => !!checked[index]).length;
+  const totalCount = schedule.length;
+  const completionPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  const checklistLines = schedule.map(
+    (item, index) => `- [${checked[index] ? "x" : " "}] ${item.time} | ${item.label}`
+  );
+
+  return [
+    `# ${displayLongDate(date)}`,
+    "",
+    `- Schedule: ${scheduleLabel}`,
+    `- Completion: ${completionPct}% (${completedCount}/${totalCount})`,
+    "",
+    "## Checklist",
+    ...checklistLines,
+    "",
+    "## Notes",
+    "",
+  ].join("\n");
+}
+
+function downloadBlobFile(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export default function HomePage() {
   const { user, isLoaded: isUserLoaded } = useUser();
   const { isAuthenticated, isLoading: isConvexLoading } = useConvexAuth();
+  const convex = useConvex();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [dayType, setDayType] = useState(getDefaultDayType(new Date()));
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [isDark, setIsDark] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const dateStr = formatDate(currentDate);
   const loading = !isUserLoaded || isConvexLoading;
@@ -151,7 +244,7 @@ export default function HomePage() {
   const saveChecklist = useMutation(api.checklists.save).withOptimisticUpdate(
     (localStore, args) => {
       const existing = localStore.getQuery(api.checklists.getForDate, { date: args.date });
-      if (existing !== undefined) {
+      if (existing) {
         localStore.setQuery(api.checklists.getForDate, { date: args.date }, {
           ...existing,
           dayType: args.dayType,
@@ -178,7 +271,8 @@ export default function HomePage() {
   }
 
   const TYPE_COLORS = isDark ? DARK_TYPE_COLORS : LIGHT_TYPE_COLORS;
-  const schedule = SCHEDULES[dayType].data;
+  const scheduleMeta = SCHEDULES[dayType] || SCHEDULES.gym;
+  const schedule = scheduleMeta.data;
   const checkedCount = Object.values(checked).filter(Boolean).length;
   const totalCount = schedule.length;
   const pct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
@@ -197,10 +291,13 @@ export default function HomePage() {
 
   function toggleItem(index: number) {
     const newChecked = { ...checked, [index]: !checked[index] };
+    setChecked(newChecked);
     saveChecklist({ date: dateStr, dayType, checked: newChecked });
   }
 
   function changeDayType(type: string) {
+    setDayType(type);
+    setChecked({});
     saveChecklist({ date: dateStr, dayType: type, checked: {} });
   }
 
@@ -208,6 +305,62 @@ export default function HomePage() {
     const newDate = new Date(currentDate);
     newDate.setDate(newDate.getDate() + offset);
     setCurrentDate(newDate);
+  }
+
+  async function exportAllRecords() {
+    if (isExporting) return;
+
+    setIsExporting(true);
+
+    try {
+      const records = (await convex.query(api.checklists.getAll, {})) as ExportChecklistRecord[];
+
+      if (records.length === 0) {
+        window.alert("No saved records to export yet.");
+        return;
+      }
+
+      const confirmed = window.confirm(
+        `Export ${records.length} daily records as a zip archive?`
+      );
+      if (!confirmed) return;
+
+      const zip = new JSZip();
+
+      for (const record of records) {
+        const recordDate = parseDateKey(record.date);
+        const recordSchedule = SCHEDULES[record.dayType] || {
+          data: [],
+          label: record.dayType,
+          sub: "",
+        };
+        const markdown = buildMarkdownExport(
+          recordDate,
+          recordSchedule.label,
+          recordSchedule.data,
+          record.checked || {}
+        );
+        const zipPath = [
+          String(recordDate.getFullYear()),
+          getMonthFolder(recordDate),
+          getWeekFolder(recordDate),
+          `${record.date}.md`,
+        ].join("/");
+
+        zip.file(zipPath, markdown);
+      }
+
+      const archive = await zip.generateAsync({ type: "blob" });
+      downloadBlobFile(
+        `daily-agenda-export-${formatLocalDate(new Date())}.zip`,
+        archive
+      );
+    } catch (error) {
+      console.error(error);
+      window.alert("The bulk export failed. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
   }
 
   if (loading) return <div className="loading">Loading...</div>;
@@ -372,6 +525,22 @@ export default function HomePage() {
           <span style={{ color: "#c9a83e" }}>■ 50–79%</span>
           <span style={{ color: "#6aad5a" }}>■ 80%+</span>
         </div>
+      </div>
+
+      <div className="export-section">
+        <h3>Archive Export</h3>
+        <p className="export-description">
+          Download every saved checklist as a zip organized by year, month, week,
+          and day markdown files.
+        </p>
+        <button
+          type="button"
+          className="btn-export"
+          onClick={exportAllRecords}
+          disabled={isExporting}
+        >
+          {isExporting ? "Preparing Archive..." : "Export Full Archive (.zip)"}
+        </button>
       </div>
     </div>
   );

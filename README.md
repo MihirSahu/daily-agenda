@@ -11,6 +11,7 @@ A fullstack Next.js app for tracking your daily routine with Clerk authenticatio
 - **14-day streak view**: Color-coded history of completion rates
 - **Date navigation**: Check off past/future days
 - **Progress bar**: Real-time completion percentage
+- **Bulk zip export**: Download all saved days as a zip organized by year/month/week/day for Obsidian
 - **Light/dark theme**: Toggle with localStorage persistence
 
 ## Setup
@@ -25,13 +26,13 @@ A fullstack Next.js app for tracking your daily routine with Clerk authenticatio
 Create a `.env.local` file with:
 
 ```
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=...
-CLERK_SECRET_KEY=...
-CLERK_ISSUER_URL=...
-
 CONVEX_DEPLOYMENT=...
 NEXT_PUBLIC_CONVEX_URL=...
 NEXT_PUBLIC_CONVEX_SITE_URL=...
+
+CLERK_FRONTEND_API_URL=...
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=...
+CLERK_SECRET_KEY=...
 ```
 
 ### Run
@@ -51,6 +52,8 @@ npm start
 ```
 
 Then visit `http://localhost:3000`, sign in, and start tracking.
+
+To export your archive, scroll to the bottom of the page and click `Export Full Archive (.zip)`. The app downloads a zip like `daily-agenda-export-2026-03-11.zip` with markdown files organized as `2026/03/11/2026-03-11.md`.
 
 ## Project Structure
 
