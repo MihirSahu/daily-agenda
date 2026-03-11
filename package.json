@@ -3,9 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "npx convex dev --run-sh \"next dev -p 3000\"",
+    "dev": "NEXT_PUBLIC_APP_ENV=dev npx convex dev --run-sh \"next dev -p 3000\"",
+    "dev:prod": "NEXT_PUBLIC_APP_ENV=prod npx convex dev --deployment prod --run-sh \"next dev -p 3000\"",
     "build": "next build",
-    "start": "next start -p 3000"
+    "start": "next start -p 3000",
+    "convex:env:dev": "npx convex env set CLERK_FRONTEND_API_URL https://your-dev-instance.clerk.accounts.dev",
+    "convex:env:prod": "npx convex env set CLERK_FRONTEND_API_URL https://clerk.yourdomain.com --prod",
+    "convex:deploy": "npx convex deploy"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.0.4",
@@ -19,6 +23,6 @@
     "@types/node": "^25.3.5",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "typescript": "^5.9.3"
+    "typescript": "5.9.3"
   }
 }
