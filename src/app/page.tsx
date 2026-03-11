@@ -1,6 +1,8 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useUser, SignOutButton } from "@clerk/nextjs";
+import { useQuery, useMutation, useConvexAuth } from "convex/react";
+import { api } from "../../convex/_generated/api";
 
 interface ScheduleItem {
   time: string;
@@ -13,18 +15,6 @@ interface TypeColor {
   bg: string;
   text: string;
   accent: string;
-}
-
-interface StreakDay {
-  date: Date;
-  dateStr: string;
-  pct: number;
-  hasData: boolean;
-}
-
-interface HistoryEntry {
-  dayType: string;
-  checked: Record<string, boolean>;
 }
 
 const WEEKDAY_GYM: ScheduleItem[] = [
@@ -139,15 +129,38 @@ function getProgressColor(pct: number): string {
 }
 
 export default function HomePage() {
-  const router = useRouter();
-  const [user, setUser] = useState<string | null>(null);
+  const { user, isLoaded: isUserLoaded } = useUser();
+  const { isAuthenticated, isLoading: isConvexLoading } = useConvexAuth();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [dayType, setDayType] = useState(getDefaultDayType(new Date()));
   const [checked, setChecked] = useState<Record<string, boolean>>({});
-  const [history, setHistory] = useState<Record<string, HistoryEntry>>({});
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [isDark, setIsDark] = useState(false);
+
+  const dateStr = formatDate(currentDate);
+  const loading = !isUserLoaded || isConvexLoading;
+
+  // Convex queries & mutations
+  const checklist = useQuery(
+    api.checklists.getForDate,
+    isAuthenticated ? { date: dateStr } : "skip"
+  );
+  const history = useQuery(
+    api.checklists.getHistory,
+    isAuthenticated ? { days: 14 } : "skip"
+  );
+  const saveChecklist = useMutation(api.checklists.save).withOptimisticUpdate(
+    (localStore, args) => {
+      const existing = localStore.getQuery(api.checklists.getForDate, { date: args.date });
+      if (existing !== undefined) {
+        localStore.setQuery(api.checklists.getForDate, { date: args.date }, {
+          ...existing,
+          dayType: args.dayType,
+          checked: args.checked,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    }
+  );
 
   useEffect(() => {
     const stored = localStorage.getItem("theme");
@@ -165,90 +178,30 @@ export default function HomePage() {
   }
 
   const TYPE_COLORS = isDark ? DARK_TYPE_COLORS : LIGHT_TYPE_COLORS;
-  const dateStr = formatDate(currentDate);
   const schedule = SCHEDULES[dayType].data;
   const checkedCount = Object.values(checked).filter(Boolean).length;
   const totalCount = schedule.length;
   const pct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
 
-  // Check auth
+  // Sync local state from Convex query result
   useEffect(() => {
-    fetch("/api/auth")
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.authenticated) setUser(d.username);
-        else router.push("/login");
-      })
-      .catch(() => router.push("/login"))
-      .finally(() => setLoading(false));
-  }, [router]);
-
-  // Load checklist for date
-  const loadChecklist = useCallback(async (date: Date) => {
-    try {
-      const res = await fetch(`/api/checklist?date=${formatDate(date)}`);
-      const data = await res.json();
-      if (data.checklist) {
-        setDayType(data.checklist.dayType || getDefaultDayType(date));
-        setChecked(data.checklist.checked || {});
-      } else {
-        setDayType(getDefaultDayType(date));
-        setChecked({});
-      }
-    } catch {
+    if (checklist === undefined) return; // still loading
+    if (checklist) {
+      setDayType(checklist.dayType || getDefaultDayType(currentDate));
+      setChecked((checklist.checked as Record<string, boolean>) || {});
+    } else {
+      setDayType(getDefaultDayType(currentDate));
       setChecked({});
     }
-  }, []);
-
-  // Load history
-  const loadHistory = useCallback(async () => {
-    try {
-      const res = await fetch("/api/history?days=14");
-      const data = await res.json();
-      setHistory(data.history || {});
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    if (user) {
-      loadChecklist(currentDate);
-      loadHistory();
-    }
-  }, [user, currentDate, loadChecklist, loadHistory]);
-
-  // Save checklist
-  async function saveChecklist(newChecked: Record<string, boolean>, newDayType?: string) {
-    setSaving(true);
-    try {
-      await fetch("/api/checklist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date: dateStr,
-          dayType: newDayType || dayType,
-          checked: newChecked,
-        }),
-      });
-      loadHistory();
-    } catch {
-      // ignore
-    } finally {
-      setSaving(false);
-    }
-  }
+  }, [checklist, currentDate]);
 
   function toggleItem(index: number) {
     const newChecked = { ...checked, [index]: !checked[index] };
-    setChecked(newChecked);
-    saveChecklist(newChecked);
+    saveChecklist({ date: dateStr, dayType, checked: newChecked });
   }
 
   function changeDayType(type: string) {
-    setDayType(type);
-    setChecked({});
-    saveChecklist({}, type);
+    saveChecklist({ date: dateStr, dayType: type, checked: {} });
   }
 
   function navigateDate(offset: number) {
@@ -257,26 +210,19 @@ export default function HomePage() {
     setCurrentDate(newDate);
   }
 
-  async function handleLogout() {
-    await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "logout" }),
-    });
-    router.push("/login");
-    router.refresh();
-  }
-
   if (loading) return <div className="loading">Loading...</div>;
-  if (!user) return null;
+  if (!isAuthenticated || !user) return null;
+
+  const displayName = user.firstName || user.username || "there";
 
   // Build streak data for last 14 days
-  const streakDays: StreakDay[] = [];
+  const historyData = history || {};
+  const streakDays = [];
   for (let i = 13; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
     const ds = formatDate(d);
-    const entry = history[ds];
+    const entry = historyData[ds];
     let completionPct = 0;
     if (entry && entry.checked) {
       const total = SCHEDULES[entry.dayType]?.data?.length || 1;
@@ -292,19 +238,21 @@ export default function HomePage() {
       <div className="app-header">
         <div>
           <h1>Daily Checklist</h1>
-          <div className="subtitle">Hey {user} — check off your day</div>
+          <div className="subtitle">Hey {displayName} — check off your day</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn-theme" onClick={toggleTheme}>
             {isDark ? "☀️" : "🌙"}
           </button>
-          <button className="btn-theme" onClick={handleLogout} title="Log out">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", color: "var(--text-secondary)" }}>
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-          </button>
+          <SignOutButton>
+            <button className="btn-theme" title="Log out">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", color: "var(--text-secondary)" }}>
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </button>
+          </SignOutButton>
         </div>
       </div>
 
@@ -425,23 +373,6 @@ export default function HomePage() {
           <span style={{ color: "#6aad5a" }}>■ 80%+</span>
         </div>
       </div>
-
-      {/* Saving indicator */}
-      {saving && (
-        <div style={{
-          position: "fixed",
-          bottom: 20,
-          right: 20,
-          background: isDark ? "#e0e0e0" : "#2a2a2a",
-          color: isDark ? "#121212" : "#fafaf8",
-          padding: "8px 16px",
-          borderRadius: 8,
-          fontSize: 12,
-          fontFamily: "IBM Plex Mono, monospace",
-        }}>
-          Saving...
-        </div>
-      )}
     </div>
   );
 }
