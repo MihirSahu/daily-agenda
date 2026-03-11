@@ -96,6 +96,39 @@ Set these environment variables in Vercel project settings:
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `pk_live_...` |
 | `CLERK_SECRET_KEY` | `sk_live_...` |
 
+### Cloudflare DNS
+
+Add these CNAME records in Cloudflare for your domain (`yourdomain.com` below):
+
+| Name | Target | Proxy |
+|---|---|---|
+| `<app subdomain>` | `cname.vercel-dns.com` | Proxied or DNS only |
+| `clerk` | `frontend-api.clerk.services` | **DNS only (grey cloud)** |
+| `accounts` | `accounts.clerk.services` | DNS only |
+| `clkmail` | `mail.<id>.clerk.services` | DNS only |
+| `clk._domainkey` | `dkim1.<id>.clerk.services` | DNS only |
+| `clk2._domainkey` | `dkim2.<id>.clerk.services` | DNS only |
+
+The `clerk` CNAME **must not be proxied** through Cloudflare — Clerk needs to terminate TLS directly. The last 4 records (accounts, email/DKIM) are required by Clerk before it will issue SSL certificates for the Frontend API.
+
+### Clerk Production Domain
+
+The prod publishable key (`pk_live_...`) encodes `clerk.yourdomain.com` as the frontend API domain. Clerk's SDK fetches its JS bundles and handles auth cookies from this subdomain. All 5 Clerk DNS records must be verified in the Clerk dashboard before SSL certs are issued and the domain becomes functional.
+
+### Convex Production
+
+Set the Clerk frontend API URL on the prod Convex deployment (one-time):
+
+```bash
+npm run convex:env:prod
+```
+
+Deploy functions and schema to prod:
+
+```bash
+npm run convex:deploy
+```
+
 ### Export
 
 To export your archive, scroll to the bottom of the page and click `Export Full Archive (.zip)`. The app downloads a zip like `daily-agenda-export-2026-03-11.zip` with markdown files organized as `2026/03/11/2026-03-11.md`.
