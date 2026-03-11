@@ -1,63 +1,82 @@
 # Daily Schedule Checklist
 
-A fullstack Next.js app for tracking your daily routine with authentication and persistent storage.
+A fullstack Next.js app for tracking your daily routine with Clerk authentication and Convex real-time backend.
 
 ## Features
 
 - **3 schedule types**: Gym Day, Boulder Day, Weekend — toggle between them
-- **Daily checklist**: Tap to check off completed items, auto-saves
-- **Authentication**: Register/login with username + password (bcrypt-hashed)
-- **Persistent storage**: JSON file-based database — survives restarts
-- **14-day streak view**: Visual history of completion rates
+- **Daily checklist**: Tap to check off completed items, auto-saves with optimistic updates
+- **Authentication**: Clerk-powered sign-in/sign-up
+- **Real-time storage**: Convex backend with instant sync
+- **14-day streak view**: Color-coded history of completion rates
 - **Date navigation**: Check off past/future days
 - **Progress bar**: Real-time completion percentage
+- **Light/dark theme**: Toggle with localStorage persistence
 
 ## Setup
+
+### Prerequisites
+
+- A [Clerk](https://clerk.com) account and application
+- A [Convex](https://convex.dev) account and project
+
+### Environment Variables
+
+Create a `.env.local` file with:
+
+```
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=...
+CLERK_SECRET_KEY=...
+CLERK_ISSUER_URL=...
+
+CONVEX_DEPLOYMENT=...
+NEXT_PUBLIC_CONVEX_URL=...
+NEXT_PUBLIC_CONVEX_SITE_URL=...
+```
+
+### Run
 
 ```bash
 # Install dependencies
 npm install
 
-# Build
+# Dev mode (runs Next.js + Convex dev server)
+npm run dev
+
+# Build for production
 npm run build
 
-# Start (production)
+# Start production
 npm start
-
-# Or dev mode
-npm run dev
 ```
 
-Then visit `http://localhost:3000`, create an account, and start tracking.
+Then visit `http://localhost:3000`, sign in, and start tracking.
 
 ## Project Structure
 
 ```
 src/
 ├── app/
-│   ├── api/
-│   │   ├── auth/route.js      # Login, register, logout, session check
-│   │   ├── checklist/route.js  # Get/save daily checklist
-│   │   └── history/route.js    # Get completion history
-│   ├── login/page.js           # Login/register page
-│   ├── page.js                 # Main checklist page
-│   ├── layout.js               # Root layout
-│   └── globals.css             # All styles
-├── lib/
-│   ├── auth.js                 # Password hashing, session management
-│   ├── db.js                   # JSON file-based database
-│   └── schedule.js             # Schedule data definitions
-├── middleware.js                # Route protection
-data/                            # Auto-created — stores users.json + checklist.json
+│   ├── ConvexClientProvider.tsx  # Clerk + Convex provider setup
+│   ├── sign-in/[[...sign-in]]/page.tsx
+│   ├── sign-up/[[...sign-up]]/page.tsx
+│   ├── page.tsx                 # Main checklist page
+│   ├── layout.tsx               # Root layout
+│   └── globals.css              # All styles (light/dark themes)
+├── middleware.ts                 # Clerk route protection
+convex/
+├── schema.ts                    # Database schema (checklists table)
+├── checklists.ts                # Query & mutation functions
+└── auth.config.ts               # Clerk auth configuration
 ```
 
 ## Tech Stack
 
-- **Next.js 14** (App Router)
-- **bcryptjs** for password hashing
-- **JSON file store** for persistence (no external DB needed)
-- **Cookie-based sessions** (base64 encoded, httpOnly)
+- **Next.js 15** (App Router, TypeScript)
+- **Clerk** for authentication
+- **Convex** for real-time backend and database
+- **IBM Plex Mono** font
 
 ## Customizing the Schedule
 
-Edit the schedule arrays in `src/app/page.js` — each item has a `time`, `label`, `icon`, and `type` (which determines the color coding).
+Edit the schedule arrays in `src/app/page.tsx` — each item has a `time`, `label`, `icon`, and `type` (which determines the color coding).
