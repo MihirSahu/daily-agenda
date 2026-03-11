@@ -18,21 +18,23 @@ A fullstack Next.js app for tracking your daily routine with Clerk authenticatio
 
 ### Prerequisites
 
-- A [Clerk](https://clerk.com) account and application
+- A [Clerk](https://clerk.com) account and application (with the Convex integration enabled under **Configure** → **Integrations** → **Convex**)
 - A [Convex](https://convex.dev) account and project
+- If using separate Clerk dev/prod instances, the Convex integration must be enabled on **each** instance
 
 ### Environment Variables
 
-Create a `.env.local` file with:
+Create a `.env.local` file (see `.env.example`):
 
 ```
-CONVEX_DEPLOYMENT=...
-NEXT_PUBLIC_CONVEX_URL=...
-NEXT_PUBLIC_CONVEX_SITE_URL=...
+NEXT_PUBLIC_APP_ENV=dev
 
-CLERK_FRONTEND_API_URL=...
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=...
-CLERK_SECRET_KEY=...
+CONVEX_DEPLOYMENT=dev:your-deployment-name
+NEXT_PUBLIC_CONVEX_URL=https://your-dev.convex.cloud
+NEXT_PUBLIC_CONVEX_URL_PROD=https://your-prod.convex.cloud
+
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
 ```
 
 ### Run
@@ -44,6 +46,9 @@ npm install
 # Dev mode (runs Next.js + Convex dev server)
 npm run dev
 
+# Dev mode against prod Convex
+npm run dev:prod
+
 # Build for production
 npm run build
 
@@ -52,6 +57,46 @@ npm start
 ```
 
 Then visit `http://localhost:3000`, sign in, and start tracking.
+
+### Environments
+
+The app supports **dev** and **prod** environments via `NEXT_PUBLIC_APP_ENV`.
+
+**What auto-switches** (no manual changes needed):
+- `NEXT_PUBLIC_CONVEX_URL` vs `NEXT_PUBLIC_CONVEX_URL_PROD` — toggled in code based on `NEXT_PUBLIC_APP_ENV`
+
+**What must be swapped manually** (Clerk reads these by exact name at runtime):
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` — set to `pk_test_...` for dev, `pk_live_...` for prod
+- `CLERK_SECRET_KEY` — set to `sk_test_...` for dev, `sk_live_...` for prod
+
+Both dev and prod Clerk values are stored as comments in `.env.local` for easy copy-paste.
+
+**Convex server env vars** (`CLERK_FRONTEND_API_URL`) must be set separately on each Convex deployment since they run on Convex's servers, not locally:
+
+```bash
+# Set Clerk URL on Convex dev deployment (one-time)
+npm run convex:env:dev
+
+# Set Clerk URL on Convex prod deployment (one-time)
+npm run convex:env:prod
+
+# Deploy functions + schema to Convex prod
+npm run convex:deploy
+```
+
+### Deploying to Vercel
+
+Set these environment variables in Vercel project settings:
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_APP_ENV` | `prod` |
+| `NEXT_PUBLIC_CONVEX_URL` | `https://your-dev.convex.cloud` |
+| `NEXT_PUBLIC_CONVEX_URL_PROD` | `https://your-prod.convex.cloud` |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `pk_live_...` |
+| `CLERK_SECRET_KEY` | `sk_live_...` |
+
+### Export
 
 To export your archive, scroll to the bottom of the page and click `Export Full Archive (.zip)`. The app downloads a zip like `daily-agenda-export-2026-03-11.zip` with markdown files organized as `2026/03/11/2026-03-11.md`.
 
