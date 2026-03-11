@@ -3,6 +3,9 @@ node_modules/
 
 tsconfig.tsbuildinfo
 
+# clerk configuration (can include secrets)
+/.clerk/
+
 # env files (can include secrets)
 .env*
 !.env.example

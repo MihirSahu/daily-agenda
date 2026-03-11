@@ -72,3 +72,25 @@ export const getHistory = query({
     return result;
   },
 });
+
+export const getAll = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [];
+
+    const allEntries = await ctx.db
+      .query("checklists")
+      .withIndex("by_userId", (q) => q.eq("userId", identity.subject))
+      .collect();
+
+    return allEntries
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map(({ date, dayType, checked, updatedAt }) => ({
+        date,
+        dayType,
+        checked,
+        updatedAt,
+      }));
+  },
+});
