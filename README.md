@@ -18,8 +18,9 @@ A fullstack Next.js app for tracking your daily routine with Clerk authenticatio
 
 ### Prerequisites
 
-- A [Clerk](https://clerk.com) account and application
+- A [Clerk](https://clerk.com) account and application (with the Convex integration enabled under **Configure** → **Integrations** → **Convex**)
 - A [Convex](https://convex.dev) account and project
+- If using separate Clerk dev/prod instances, the Convex integration must be enabled on **each** instance
 
 ### Environment Variables
 
