@@ -305,6 +305,8 @@ export default function HomePage() {
     const newDate = new Date(currentDate);
     newDate.setDate(newDate.getDate() + offset);
     setCurrentDate(newDate);
+    setDayType(getDefaultDayType(newDate));
+    setChecked({});
   }
 
   async function exportAllRecords() {
