@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useUser, SignOutButton } from "@clerk/nextjs";
 import JSZip from "jszip";
 import { useQuery, useMutation, useConvexAuth, useConvex } from "convex/react";
@@ -24,6 +24,32 @@ interface ExportChecklistRecord {
   checked: Record<string, boolean>;
   updatedAt: string;
 }
+
+interface FlowActivity {
+  name: string;
+  category: string;
+  durationMs: number;
+  startedAt: string;
+  loggedAt: string;
+}
+
+interface ExportFlowRecord {
+  date: string;
+  activities: FlowActivity[];
+  activatedAt: string;
+  updatedAt: string;
+}
+
+const FLOW_CATEGORIES = [
+  { key: "work", label: "Work", icon: "💼" },
+  { key: "fitness", label: "Fitness", icon: "💪" },
+  { key: "meals", label: "Meals", icon: "🍽️" },
+  { key: "projects", label: "Projects", icon: "🛠️" },
+  { key: "growth", label: "Growth", icon: "📚" },
+  { key: "routine", label: "Routine", icon: "☀️" },
+  { key: "transit", label: "Transit", icon: "🚗" },
+  { key: "free", label: "Free", icon: "✨" },
+];
 
 const WEEKDAY_GYM: ScheduleItem[] = [
   { time: "7:00–7:10 AM", label: "Wake Up + Hydrate", icon: "☀️", type: "routine" },
@@ -133,6 +159,13 @@ function formatLocalDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function getLocalDayEndIso(date: Date): string {
+  const dayEnd = new Date(date);
+  dayEnd.setDate(dayEnd.getDate() + 1);
+  dayEnd.setHours(0, 0, 0, 0);
+  return dayEnd.toISOString();
+}
+
 function parseDateKey(dateStr: string): Date {
   const [year, month, day] = dateStr.split("-").map(Number);
   return new Date(year, month - 1, day);
@@ -140,7 +173,7 @@ function parseDateKey(dateStr: string): Date {
 
 function isToday(date: Date): boolean {
   const today = new Date();
-  return formatDate(date) === formatDate(today);
+  return formatLocalDate(date) === formatLocalDate(today);
 }
 
 function getDefaultDayType(date: Date): string {
@@ -148,6 +181,108 @@ function getDefaultDayType(date: Date): string {
   if (day === 0 || day === 6) return "weekend";
   if (day === 2 || day === 4) return "boulder";
   return "gym";
+}
+
+function formatElapsed(ms: number): string {
+  const totalSec = Math.floor(ms / 1000);
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  if (hrs > 0) return `${hrs}:${pad(mins)}:${pad(secs)}`;
+  return `${pad(mins)}:${pad(secs)}`;
+}
+
+function formatDuration(ms: number): string {
+  const totalMin = Math.round(ms / 60000);
+  if (totalMin < 60) return `${totalMin}m`;
+  const hrs = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  if (mins === 0) return `${hrs}h`;
+  return `${hrs}h ${mins}m`;
+}
+
+function formatTime(isoStr: string): string {
+  const d = new Date(isoStr);
+  return d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function buildDailyMarkdownExport(
+  date: Date,
+  checklist: {
+    scheduleLabel: string;
+    schedule: ScheduleItem[];
+    checked: Record<string, boolean>;
+  } | null,
+  activities: FlowActivity[]
+): string {
+  const lines = [`# ${displayLongDate(date)}`, ""];
+
+  if (checklist) {
+    const completedCount = checklist.schedule.filter(
+      (_, index) => !!checklist.checked[index]
+    ).length;
+    const totalCount = checklist.schedule.length;
+    const completionPct =
+      totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+    lines.push(`- Schedule: ${checklist.scheduleLabel}`);
+    lines.push(`- Completion: ${completionPct}% (${completedCount}/${totalCount})`);
+  } else {
+    lines.push(`- Schedule: Flow only`);
+  }
+
+  if (activities.length > 0) {
+    const totalFlowMs = activities.reduce((sum, activity) => sum + activity.durationMs, 0);
+    lines.push(`- Flow activities: ${activities.length}`);
+    lines.push(`- Flow tracked: ${formatDuration(totalFlowMs)}`);
+  }
+
+  lines.push("");
+
+  if (checklist) {
+    const checklistLines = checklist.schedule.map(
+      (item, index) => `- [${checklist.checked[index] ? "x" : " "}] ${item.time} | ${item.label}`
+    );
+
+    lines.push("## Checklist");
+    lines.push(...checklistLines);
+    lines.push("");
+  }
+
+  if (activities.length > 0) {
+    const categorySums: Record<string, number> = {};
+    for (const activity of activities) {
+      categorySums[activity.category] = (categorySums[activity.category] || 0) + activity.durationMs;
+    }
+
+    const activityLines = activities.map(
+      (activity) =>
+        `| ${formatTime(activity.startedAt)} | ${activity.name} | ${activity.category} | ${formatDuration(activity.durationMs)} |`
+    );
+
+    const summaryLines = Object.entries(categorySums)
+      .sort(([, a], [, b]) => b - a)
+      .map(([category, ms]) => `- ${category}: ${formatDuration(ms)}`);
+
+    lines.push("## Flow Activity Log");
+    lines.push("| Time | Activity | Category | Duration |");
+    lines.push("|------|----------|----------|----------|");
+    lines.push(...activityLines);
+    lines.push("");
+    lines.push("## Flow Category Summary");
+    lines.push(...summaryLines);
+    lines.push("");
+  }
+
+  lines.push("## Notes");
+  lines.push("");
+
+  return lines.join("\n");
 }
 
 function getProgressColor(pct: number): string {
@@ -179,33 +314,6 @@ function getWeekFolder(date: Date): string {
   return String(weekNumber).padStart(2, "0");
 }
 
-function buildMarkdownExport(
-  date: Date,
-  scheduleLabel: string,
-  schedule: ScheduleItem[],
-  checked: Record<string, boolean>
-): string {
-  const completedCount = schedule.filter((_, index) => !!checked[index]).length;
-  const totalCount = schedule.length;
-  const completionPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-  const checklistLines = schedule.map(
-    (item, index) => `- [${checked[index] ? "x" : " "}] ${item.time} | ${item.label}`
-  );
-
-  return [
-    `# ${displayLongDate(date)}`,
-    "",
-    `- Schedule: ${scheduleLabel}`,
-    `- Completion: ${completionPct}% (${completedCount}/${totalCount})`,
-    "",
-    "## Checklist",
-    ...checklistLines,
-    "",
-    "## Notes",
-    "",
-  ].join("\n");
-}
-
 function downloadBlobFile(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -228,8 +336,13 @@ export default function HomePage() {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [isDark, setIsDark] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [flowActivityName, setFlowActivityName] = useState("");
+  const [flowActivityCategory, setFlowActivityCategory] = useState("work");
+  const [showLogForm, setShowLogForm] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
 
   const dateStr = formatDate(currentDate);
+  const flowDayEndsAt = getLocalDayEndIso(currentDate);
   const loading = !isUserLoaded || isConvexLoading;
 
   // Convex queries & mutations
@@ -241,6 +354,27 @@ export default function HomePage() {
     api.checklists.getHistory,
     isAuthenticated ? { days: 14 } : "skip"
   );
+  const flowSessionRaw = useQuery(
+    api.flowSessions.getForDate,
+    isAuthenticated ? { date: dateStr } : "skip"
+  );
+  // Cache resolved flow sessions so navigating away and back doesn't flash
+  const flowCacheRef = useRef<Record<string, typeof flowSessionRaw>>({});
+  if (flowSessionRaw !== undefined) {
+    flowCacheRef.current[dateStr] = flowSessionRaw;
+  }
+  const flowSession = flowSessionRaw !== undefined
+    ? flowSessionRaw
+    : flowCacheRef.current[dateStr] ?? undefined;
+
+  const flowHistory = useQuery(
+    api.flowSessions.getHistory,
+    isAuthenticated ? { days: 14 } : "skip"
+  );
+  const cleanupStaleFlowSessions = useMutation(api.flowSessions.cleanupStale);
+  const activateFlow = useMutation(api.flowSessions.activate);
+  const logFlowActivity = useMutation(api.flowSessions.logActivity);
+  const deactivateFlow = useMutation(api.flowSessions.deactivate);
   const saveChecklist = useMutation(api.checklists.save).withOptimisticUpdate(
     (localStore, args) => {
       const existing = localStore.getQuery(api.checklists.getForDate, { date: args.date });
@@ -263,6 +397,68 @@ export default function HomePage() {
     document.documentElement.classList.toggle("dark", dark);
   }, []);
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void cleanupStaleFlowSessions({});
+  }, [isAuthenticated, cleanupStaleFlowSessions]);
+
+  // Stopwatch tick
+  useEffect(() => {
+    if (!flowSession?.isActive || !flowSession?.currentSegmentStart) {
+      setElapsed(0);
+      return;
+    }
+    const startTime = new Date(flowSession.currentSegmentStart).getTime();
+    const tick = () => setElapsed(Math.max(0, Date.now() - startTime));
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [flowSession?.isActive, flowSession?.currentSegmentStart]);
+
+  // Auto-stop at midnight
+  useEffect(() => {
+    if (!flowSession?.isActive) return;
+    const now = new Date();
+    const midnight = new Date(now);
+    midnight.setDate(midnight.getDate() + 1);
+    midnight.setHours(0, 0, 0, 0);
+    const msUntilMidnight = midnight.getTime() - now.getTime();
+    const timeout = setTimeout(() => {
+      deactivateFlow({ date: flowSession.date });
+    }, msUntilMidnight);
+    return () => clearTimeout(timeout);
+  }, [flowSession?.isActive, flowSession?.date, deactivateFlow]);
+
+  const flowSessionLoading = flowSession === undefined;
+  const isFlowMode = !!flowSession && (flowSession.isActive || (flowSession.activities?.length > 0));
+  const isFlowActive = !!flowSession?.isActive;
+  const viewingToday = isToday(currentDate);
+
+  const categorySummary = useMemo(() => {
+    if (!flowSession?.activities?.length) return {};
+    const summary: Record<string, number> = {};
+    for (const act of flowSession.activities) {
+      summary[act.category] = (summary[act.category] || 0) + act.durationMs;
+    }
+    return summary;
+  }, [flowSession?.activities]);
+
+  async function handleActivateFlow() {
+    await activateFlow({ date: dateStr, dayEndsAt: flowDayEndsAt });
+  }
+
+  async function handleLogActivity() {
+    if (!flowActivityName.trim()) return;
+    await logFlowActivity({
+      date: dateStr,
+      name: flowActivityName.trim(),
+      category: flowActivityCategory,
+    });
+    setFlowActivityName("");
+    setFlowActivityCategory("work");
+    setShowLogForm(false);
+  }
+
   function toggleTheme() {
     const next = !isDark;
     setIsDark(next);
@@ -276,6 +472,9 @@ export default function HomePage() {
   const checkedCount = Object.values(checked).filter(Boolean).length;
   const totalCount = schedule.length;
   const pct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
+  const completedChecklistItems = schedule.flatMap((item, index) =>
+    checked[index] ? [{ item, index }] : []
+  );
 
   // Sync local state from Convex query result
   useEffect(() => {
@@ -316,37 +515,53 @@ export default function HomePage() {
 
     try {
       const records = (await convex.query(api.checklists.getAll, {})) as ExportChecklistRecord[];
+      const flowRecords = (await convex.query(api.flowSessions.getAll, {})) as ExportFlowRecord[];
 
-      if (records.length === 0) {
+      const allDates = Array.from(
+        new Set([...records.map((record) => record.date), ...flowRecords.map((record) => record.date)])
+      ).sort();
+
+      if (allDates.length === 0) {
         window.alert("No saved records to export yet.");
         return;
       }
 
       const confirmed = window.confirm(
-        `Export ${records.length} daily records as a zip archive?`
+        `Export ${allDates.length} daily records as a zip archive?`
       );
       if (!confirmed) return;
 
       const zip = new JSZip();
+      const checklistByDate = new Map(records.map((record) => [record.date, record]));
+      const flowByDate = new Map(flowRecords.map((record) => [record.date, record]));
 
-      for (const record of records) {
-        const recordDate = parseDateKey(record.date);
-        const recordSchedule = SCHEDULES[record.dayType] || {
-          data: [],
-          label: record.dayType,
-          sub: "",
-        };
-        const markdown = buildMarkdownExport(
+      for (const dateKey of allDates) {
+        const recordDate = parseDateKey(dateKey);
+        const checklistRecord = checklistByDate.get(dateKey);
+        const flowRecord = flowByDate.get(dateKey);
+        const recordSchedule = checklistRecord
+          ? SCHEDULES[checklistRecord.dayType] || {
+              data: [],
+              label: checklistRecord.dayType,
+              sub: "",
+            }
+          : null;
+        const markdown = buildDailyMarkdownExport(
           recordDate,
-          recordSchedule.label,
-          recordSchedule.data,
-          record.checked || {}
+          recordSchedule
+            ? {
+                scheduleLabel: recordSchedule.label,
+                schedule: recordSchedule.data,
+                checked: checklistRecord?.checked || {},
+              }
+            : null,
+          flowRecord?.activities || []
         );
         const zipPath = [
           String(recordDate.getFullYear()),
           getMonthFolder(recordDate),
           getWeekFolder(recordDate),
-          `${record.date}.md`,
+          `${dateKey}.md`,
         ].join("/");
 
         zip.file(zipPath, markdown);
@@ -372,19 +587,27 @@ export default function HomePage() {
 
   // Build streak data for last 14 days
   const historyData = history || {};
+  const flowHistoryData = flowHistory || {};
   const streakDays = [];
   for (let i = 13; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const ds = formatDate(d);
-    const entry = historyData[ds];
+    const dateKey = formatDate(d);
+    const entry = historyData[dateKey];
+    const flowEntry = flowHistoryData[dateKey];
     let completionPct = 0;
     if (entry && entry.checked) {
       const total = SCHEDULES[entry.dayType]?.data?.length || 1;
       const done = Object.values(entry.checked).filter(Boolean).length;
       completionPct = Math.round((done / total) * 100);
     }
-    streakDays.push({ date: d, dateStr: ds, pct: completionPct, hasData: !!entry });
+    streakDays.push({
+      date: d,
+      dateStr: dateKey,
+      pct: completionPct,
+      hasData: !!entry,
+      isFlowDay: !!flowEntry,
+    });
   }
 
   return (
@@ -396,6 +619,11 @@ export default function HomePage() {
           <div className="subtitle">Hey {displayName} — check off your day</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
+          {viewingToday && !isFlowMode && !flowSessionLoading && (
+            <button className="btn-flow-toggle" onClick={handleActivateFlow}>
+              Flow
+            </button>
+          )}
           <button className="btn-theme" onClick={toggleTheme}>
             {isDark ? "☀️" : "🌙"}
           </button>
@@ -421,78 +649,240 @@ export default function HomePage() {
         <button onClick={() => navigateDate(1)}>›</button>
       </div>
 
-      {/* Day type toggle */}
-      <div className="day-type-toggle">
-        {Object.entries(SCHEDULES).map(([key, val]) => (
-          <button
-            key={key}
-            className={`day-type-btn ${dayType === key ? "active" : ""}`}
-            onClick={() => changeDayType(key)}
-          >
-            {val.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Progress */}
-      <div className="progress-bar-container">
-        <div className="progress-label">
-          <span className="count">
-            {checkedCount} / {totalCount} completed
-          </span>
-          <span className="pct">{pct}%</span>
+      {flowSessionLoading && viewingToday ? (
+        <div className="flow-stopwatch">
+          <div className="flow-stopwatch-time" style={{ opacity: 0.3 }}>--:--</div>
+          <div className="flow-stopwatch-label">loading...</div>
         </div>
-        <div className="progress-track">
-          <div
-            className="progress-fill"
-            style={{
-              width: `${pct}%`,
-              background: getProgressColor(pct),
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Checklist */}
-      <div>
-        {schedule.map((item, i) => {
-          const colors = TYPE_COLORS[item.type] || TYPE_COLORS.routine;
-          const isChecked = !!checked[i];
-
-          return (
-            <div
-              key={`${dayType}-${i}`}
-              className={`checklist-item ${isChecked ? "checked" : ""}`}
-              style={{
-                background: colors.bg,
-                borderLeftColor: colors.accent,
-              }}
-              onClick={() => toggleItem(i)}
+      ) : (
+        <>
+      {/* Day type toggle (hidden in flow mode) */}
+      {!isFlowMode && (
+        <div className="day-type-toggle">
+          {Object.entries(SCHEDULES).map(([key, val]) => (
+            <button
+              key={key}
+              className={`day-type-btn ${dayType === key ? "active" : ""}`}
+              onClick={() => changeDayType(key)}
             >
-              <div
-                className="checkbox-custom"
-                style={{
-                  borderColor: isChecked ? "transparent" : colors.accent,
-                  background: isChecked ? colors.accent : "transparent",
-                }}
-              >
-                <svg viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2 7l3.5 3.5L12 4" />
-                </svg>
-              </div>
-              <div className="item-content">
-                <div className="item-header">
-                  <span className="item-icon">{item.icon}</span>
-                  <span className="item-label" style={{ color: colors.text }}>
-                    {item.label}
-                  </span>
-                </div>
-                <div className="item-time">{item.time}</div>
+              {val.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {isFlowMode ? (
+        <>
+          {/* Flow Mode Panel */}
+          {isFlowActive && viewingToday && (
+            <div className="flow-stopwatch">
+              <div className="flow-stopwatch-time">{formatElapsed(elapsed)}</div>
+              <div className="flow-stopwatch-label">current activity</div>
+              <div className="flow-stopwatch-actions">
+                {!showLogForm ? (
+                  <button className="btn-flow-log" onClick={() => setShowLogForm(true)}>
+                    Log Activity
+                  </button>
+                ) : (
+                  <div className="flow-log-form">
+                    <input
+                      className="flow-log-input"
+                      type="text"
+                      placeholder="What did you just finish?"
+                      value={flowActivityName}
+                      onChange={(e) => setFlowActivityName(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleLogActivity()}
+                      autoFocus
+                    />
+                    <div className="flow-category-pills">
+                      {FLOW_CATEGORIES.map((cat) => (
+                        <button
+                          key={cat.key}
+                          className={`flow-category-pill ${flowActivityCategory === cat.key ? "active" : ""}`}
+                          style={{
+                            background: flowActivityCategory === cat.key
+                              ? TYPE_COLORS[cat.key]?.accent
+                              : TYPE_COLORS[cat.key]?.bg,
+                            color: flowActivityCategory === cat.key
+                              ? "#fff"
+                              : TYPE_COLORS[cat.key]?.text,
+                          }}
+                          onClick={() => setFlowActivityCategory(cat.key)}
+                        >
+                          {cat.icon} {cat.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flow-log-buttons">
+                      <button className="btn-flow-save" onClick={handleLogActivity} disabled={!flowActivityName.trim()}>
+                        Save
+                      </button>
+                      <button className="btn-flow-cancel" onClick={() => { setShowLogForm(false); setFlowActivityName(""); }}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-          );
-        })}
-      </div>
+          )}
+
+          {completedChecklistItems.length > 0 && (
+            <div className="flow-checklist-section">
+              <h3 className="flow-section-title">Completed Before Flow</h3>
+              <div>
+                {completedChecklistItems.map(({ item, index }) => {
+                  const colors = TYPE_COLORS[item.type] || TYPE_COLORS.routine;
+                  return (
+                    <div
+                      key={`${dayType}-${index}-flow-completed`}
+                      className="checklist-item checked"
+                      style={{
+                        background: colors.bg,
+                        borderLeftColor: colors.accent,
+                      }}
+                    >
+                      <div
+                        className="checkbox-custom"
+                        style={{
+                          borderColor: "transparent",
+                          background: colors.accent,
+                        }}
+                      >
+                        <svg viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M2 7l3.5 3.5L12 4" />
+                        </svg>
+                      </div>
+                      <div className="item-content">
+                        <div className="item-header">
+                          <span className="item-icon">{item.icon}</span>
+                          <span className="item-label" style={{ color: colors.text }}>
+                            {item.label}
+                          </span>
+                        </div>
+                        <div className="item-time">{item.time}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Activity list */}
+          {flowSession?.activities && flowSession.activities.length > 0 && (
+            <div className="flow-activity-list">
+              {[...flowSession.activities].reverse().map((act, i) => {
+                const colors = TYPE_COLORS[act.category] || TYPE_COLORS.routine;
+                return (
+                  <div
+                    key={i}
+                    className="flow-activity-item"
+                    style={{ background: colors.bg, borderLeftColor: colors.accent }}
+                  >
+                    <div className="flow-activity-info">
+                      <span className="flow-activity-name" style={{ color: colors.text }}>
+                        {act.name}
+                      </span>
+                      <span className="flow-activity-time">
+                        {formatTime(act.startedAt)} — {formatTime(act.loggedAt)}
+                      </span>
+                    </div>
+                    <span className="flow-activity-duration">{formatDuration(act.durationMs)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Category summary */}
+          {Object.keys(categorySummary).length > 0 && (
+            <div className="flow-summary">
+              <h3>Summary</h3>
+              {Object.entries(categorySummary)
+                .sort(([, a], [, b]) => b - a)
+                .map(([cat, ms]) => {
+                  const colors = TYPE_COLORS[cat] || TYPE_COLORS.routine;
+                  return (
+                    <div key={cat} className="flow-summary-row">
+                      <span className="flow-summary-dot" style={{ background: colors.accent }} />
+                      <span className="flow-summary-label">{cat}</span>
+                      <span className="flow-summary-duration">{formatDuration(ms)}</span>
+                    </div>
+                  );
+                })}
+              <div className="flow-summary-total">
+                Total: {formatDuration(Object.values(categorySummary).reduce((a, b) => a + b, 0))}
+              </div>
+            </div>
+          )}
+
+        </>
+      ) : (
+        <>
+          {/* Progress */}
+          <div className="progress-bar-container">
+            <div className="progress-label">
+              <span className="count">
+                {checkedCount} / {totalCount} completed
+              </span>
+              <span className="pct">{pct}%</span>
+            </div>
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${pct}%`,
+                  background: getProgressColor(pct),
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Checklist */}
+          <div>
+            {schedule.map((item, i) => {
+              const colors = TYPE_COLORS[item.type] || TYPE_COLORS.routine;
+              const isChecked = !!checked[i];
+
+              return (
+                <div
+                  key={`${dayType}-${i}`}
+                  className={`checklist-item ${isChecked ? "checked" : ""}`}
+                  style={{
+                    background: colors.bg,
+                    borderLeftColor: colors.accent,
+                  }}
+                  onClick={() => toggleItem(i)}
+                >
+                  <div
+                    className="checkbox-custom"
+                    style={{
+                      borderColor: isChecked ? "transparent" : colors.accent,
+                      background: isChecked ? colors.accent : "transparent",
+                    }}
+                  >
+                    <svg viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M2 7l3.5 3.5L12 4" />
+                    </svg>
+                  </div>
+                  <div className="item-content">
+                    <div className="item-header">
+                      <span className="item-icon">{item.icon}</span>
+                      <span className="item-label" style={{ color: colors.text }}>
+                        {item.label}
+                      </span>
+                    </div>
+                    <div className="item-time">{item.time}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+        </>
+      )}
 
       {/* History streak */}
       <div className="history-section">
@@ -500,7 +890,9 @@ export default function HomePage() {
         <div className="streak-grid">
           {streakDays.map((day) => {
             let bg = isDark ? "#2a2a2a" : "#f0f0ef";
-            if (day.hasData) {
+            if (day.isFlowDay) {
+              bg = isDark ? "#6a4fa0" : "#9b7fd4";
+            } else if (day.hasData) {
               if (day.pct >= 80) bg = "#6aad5a";
               else if (day.pct >= 50) bg = "#c9a83e";
               else if (day.pct > 0) bg = "#e8943a";
@@ -509,12 +901,12 @@ export default function HomePage() {
             return (
               <div
                 key={day.dateStr}
-                className={`streak-cell ${isToday(day.date) ? "today" : ""}`}
+                className={`streak-cell ${isToday(day.date) ? "today" : ""} ${day.isFlowDay ? "flow-day" : ""}`}
                 style={{
                   background: bg,
-                  color: day.pct >= 50 ? "#fff" : "#aaa",
+                  color: day.isFlowDay || day.pct >= 50 ? "#fff" : "#aaa",
                 }}
-                title={`${day.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })} — ${day.hasData ? day.pct + "%" : "no data"}`}
+                title={`${day.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })} — ${day.isFlowDay ? "flow mode" : day.hasData ? day.pct + "%" : "no data"}`}
               >
                 {day.date.getDate()}
               </div>
@@ -526,6 +918,7 @@ export default function HomePage() {
           <span style={{ color: "#e8943a" }}>■ &lt;50%</span>
           <span style={{ color: "#c9a83e" }}>■ 50–79%</span>
           <span style={{ color: "#6aad5a" }}>■ 80%+</span>
+          <span style={{ color: "#9b7fd4" }}>■ Flow</span>
         </div>
       </div>
 

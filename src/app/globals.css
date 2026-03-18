@@ -523,6 +523,304 @@ html.dark .checklist-item:hover {
   outline-offset: -1px;
 }
 
+/* Flow Mode */
+.btn-flow-toggle {
+  padding: 8px 14px;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 600;
+  color: #7c5cbf;
+  background: none;
+  border: 1.5px solid #7c5cbf;
+  border-radius: 6px;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  transition: all 0.2s;
+  line-height: 1;
+}
+
+.btn-flow-toggle:hover {
+  background: #7c5cbf;
+  color: #fff;
+}
+
+html.dark .btn-flow-toggle {
+  color: #a88ce0;
+  border-color: #a88ce0;
+}
+
+html.dark .btn-flow-toggle:hover {
+  background: #a88ce0;
+  color: #121212;
+}
+
+.flow-stopwatch {
+  text-align: center;
+  padding: 32px 16px;
+  margin-bottom: 24px;
+  background: var(--bg-card);
+  border-radius: 10px;
+  border: 1px solid var(--bg-card-border);
+}
+
+.flow-stopwatch-time {
+  font-size: 56px;
+  font-weight: 700;
+  font-family: "IBM Plex Mono", monospace;
+  letter-spacing: 2px;
+  color: var(--text-heading);
+  line-height: 1;
+}
+
+.flow-stopwatch-label {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 8px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.flow-stopwatch-actions {
+  margin-top: 20px;
+}
+
+.btn-flow-log {
+  padding: 10px 24px;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 600;
+  background: #7c5cbf;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  transition: background 0.2s;
+}
+
+.btn-flow-log:hover {
+  background: #6a4fa0;
+}
+
+html.dark .btn-flow-log {
+  background: #a88ce0;
+  color: #121212;
+}
+
+html.dark .btn-flow-log:hover {
+  background: #c0a8f0;
+}
+
+.flow-log-form {
+  text-align: left;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.flow-log-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+  background: var(--bg-card);
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.flow-log-input:focus {
+  border-color: #7c5cbf;
+}
+
+html.dark .flow-log-input:focus {
+  border-color: #a88ce0;
+}
+
+.flow-category-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.flow-category-pill {
+  padding: 5px 10px;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.3px;
+}
+
+.flow-category-pill:hover {
+  filter: brightness(0.95);
+}
+
+.flow-log-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.flow-checklist-section {
+  margin-bottom: 16px;
+}
+
+.flow-section-title {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--text-muted);
+}
+
+.btn-flow-save {
+  flex: 1;
+  padding: 10px;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 600;
+  background: #7c5cbf;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-flow-save:hover {
+  background: #6a4fa0;
+}
+
+.btn-flow-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+html.dark .btn-flow-save {
+  background: #a88ce0;
+  color: #121212;
+}
+
+.btn-flow-cancel {
+  padding: 10px 16px;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 600;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-flow-cancel:hover {
+  border-color: var(--border-hover);
+}
+
+.flow-activity-list {
+  margin-bottom: 16px;
+}
+
+.flow-activity-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  border-left: 3px solid transparent;
+}
+
+.flow-activity-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.flow-activity-name {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: "Space Grotesk", sans-serif;
+  display: block;
+}
+
+.flow-activity-time {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 3px;
+}
+
+.flow-activity-duration {
+  font-size: 13px;
+  font-weight: 600;
+  font-family: "IBM Plex Mono", monospace;
+  color: var(--text-secondary);
+  margin-left: 12px;
+  white-space: nowrap;
+}
+
+.flow-summary {
+  margin-top: 16px;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--bg-card);
+  border-radius: 10px;
+  border: 1px solid var(--bg-card-border);
+}
+
+.flow-summary h3 {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--text-muted);
+}
+
+.flow-summary-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.flow-summary-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.flow-summary-label {
+  flex: 1;
+  color: var(--text);
+  text-transform: capitalize;
+}
+
+.flow-summary-duration {
+  font-family: "IBM Plex Mono", monospace;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.flow-summary-total {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
+}
+
+
 /* Loading */
 .loading {
   display: flex;
@@ -559,5 +857,13 @@ html.dark .checklist-item:hover {
     width: 32px;
     height: 32px;
     font-size: 10px;
+  }
+
+  .flow-stopwatch-time {
+    font-size: 44px;
+  }
+
+  .flow-activity-item {
+    padding: 14px 16px;
   }
 }

@@ -11,4 +11,25 @@ export default defineSchema({
   })
     .index("by_user_date", ["userId", "date"])
     .index("by_userId", ["userId"]),
+
+  flowSessions: defineTable({
+    userId: v.string(),
+    date: v.string(),
+    isActive: v.boolean(),
+    currentSegmentStart: v.string(),
+    dayEndsAt: v.optional(v.string()),
+    activities: v.array(
+      v.object({
+        name: v.string(),
+        category: v.string(),
+        durationMs: v.number(),
+        startedAt: v.string(),
+        loggedAt: v.string(),
+      })
+    ),
+    activatedAt: v.string(),
+    updatedAt: v.string(),
+  })
+    .index("by_user_date", ["userId", "date"])
+    .index("by_userId", ["userId"]),
 });
