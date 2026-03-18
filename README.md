@@ -86,7 +86,9 @@ npm run convex:deploy
 
 ### Deploying to Vercel
 
-Set these environment variables in Vercel project settings:
+**Important:** Vercel ignores `.env.local` entirely. You must set all required environment variables manually in the Vercel project settings (**Settings → Environment Variables**).
+
+Required variables:
 
 | Variable | Value |
 |---|---|
