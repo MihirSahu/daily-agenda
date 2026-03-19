@@ -52,10 +52,10 @@ const FLOW_CATEGORIES = [
 ];
 
 const WEEKDAY_GYM: ScheduleItem[] = [
-  { time: "7:00–7:10 AM", label: "Wake Up + Hydrate", icon: "☀️", type: "routine" },
+  { time: "7:00–7:10 AM", label: "Wake Up", icon: "☀️", type: "routine" },
   { time: "7:10–8:10 AM", label: "Workout", icon: "💪", type: "fitness" },
-  { time: "8:10–8:40 AM", label: "Shower + Get Ready", icon: "🚿", type: "routine" },
-  { time: "8:40–9:15 AM", label: "Breakfast + Coffee", icon: "🍳", type: "meals" },
+  { time: "8:10–8:40 AM", label: "Get Ready", icon: "🚿", type: "routine" },
+  { time: "8:40–9:15 AM", label: "Breakfast", icon: "🍳", type: "meals" },
   { time: "9:15–9:30 AM", label: "Buffer / Light Reading", icon: "📖", type: "growth" },
   { time: "9:30–9:45 AM", label: "Commute to Work", icon: "🚗", type: "transit" },
   { time: "10:00 AM–6:00 PM", label: "Work", icon: "💼", type: "work" },
@@ -70,7 +70,7 @@ const WEEKDAY_GYM: ScheduleItem[] = [
 const WEEKDAY_BOULDER: ScheduleItem[] = [
   { time: "7:00–7:20 AM", label: "Wake Up + Get Ready", icon: "☀️", type: "routine" },
   { time: "7:20–8:30 AM", label: "Personal Projects (AM)", icon: "🛠️", type: "projects" },
-  { time: "8:30–9:00 AM", label: "Breakfast + Coffee", icon: "🍳", type: "meals" },
+  { time: "8:30–9:00 AM", label: "Breakfast", icon: "🍳", type: "meals" },
   { time: "9:00–9:30 AM", label: "Reading", icon: "📖", type: "growth" },
   { time: "9:30–9:45 AM", label: "Commute to Work", icon: "🚗", type: "transit" },
   { time: "10:00 AM–6:00 PM", label: "Work", icon: "💼", type: "work" },
@@ -86,9 +86,9 @@ const WEEKDAY_BOULDER: ScheduleItem[] = [
 ];
 
 const WEEKEND: ScheduleItem[] = [
-  { time: "7:00–7:15 AM", label: "Wake Up + Hydrate", icon: "☀️", type: "routine" },
+  { time: "7:00–7:15 AM", label: "Wake Up", icon: "☀️", type: "routine" },
   { time: "7:15–8:15 AM", label: "Workout", icon: "💪", type: "fitness" },
-  { time: "8:15–8:45 AM", label: "Shower + Get Ready", icon: "🚿", type: "routine" },
+  { time: "8:15–8:45 AM", label: "Get Ready", icon: "🚿", type: "routine" },
   { time: "8:45–9:30 AM", label: "Breakfast", icon: "🍳", type: "meals" },
   { time: "9:30–10:00 AM", label: "Reading", icon: "📚", type: "growth" },
   { time: "10:00 AM–1:00 PM", label: "Personal Projects", icon: "🛠️", type: "projects" },
@@ -130,10 +130,6 @@ const DARK_TYPE_COLORS: Record<string, TypeColor> = {
   sleep: { bg: "#1e1e30", text: "#9999d0", accent: "#6666aa" },
   free: { bg: "#301a22", text: "#d88aa5", accent: "#b85a78" },
 };
-
-function formatDate(date: Date): string {
-  return date.toISOString().split("T")[0];
-}
 
 function displayDate(date: Date): string {
   return date.toLocaleDateString("en-US", {
@@ -209,6 +205,23 @@ function formatTime(isoStr: string): string {
     minute: "2-digit",
     hour12: true,
   });
+}
+
+function parseScheduleStartMinutes(timeStr: string): number {
+  const startPart = timeStr.split("–")[0].trim();
+  const isPM = /PM/i.test(timeStr.split("–")[0]) || (/PM/i.test(timeStr) && !/AM/i.test(timeStr.split("–")[0]));
+  const isAM = /AM/i.test(timeStr.split("–")[0]) || (/AM/i.test(timeStr) && !/PM/i.test(timeStr.split("–")[0]));
+  const cleaned = startPart.replace(/\s*(AM|PM)/i, "");
+  const [h, m] = cleaned.split(":").map(Number);
+  let hours = h;
+  if (isPM && h !== 12) hours += 12;
+  if (isAM && h === 12) hours = 0;
+  return hours * 60 + (m || 0);
+}
+
+function isoToMinutesSinceMidnight(isoStr: string): number {
+  const d = new Date(isoStr);
+  return d.getHours() * 60 + d.getMinutes();
 }
 
 function buildDailyMarkdownExport(
@@ -340,8 +353,11 @@ export default function HomePage() {
   const [flowActivityCategory, setFlowActivityCategory] = useState("work");
   const [showLogForm, setShowLogForm] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-
-  const dateStr = formatDate(currentDate);
+  const [showAddPreset, setShowAddPreset] = useState(false);
+  const [newPresetName, setNewPresetName] = useState("");
+  const [newPresetIcon, setNewPresetIcon] = useState("⚡");
+  const [newPresetCategory, setNewPresetCategory] = useState("work");
+  const dateStr = formatLocalDate(currentDate);
   const flowDayEndsAt = getLocalDayEndIso(currentDate);
   const loading = !isUserLoaded || isConvexLoading;
 
@@ -366,6 +382,7 @@ export default function HomePage() {
   const flowSession = flowSessionRaw !== undefined
     ? flowSessionRaw
     : flowCacheRef.current[dateStr] ?? undefined;
+  const checklistOverride = !!flowSession?.switchedToChecklist;
 
   const flowHistory = useQuery(
     api.flowSessions.getHistory,
@@ -375,6 +392,12 @@ export default function HomePage() {
   const activateFlow = useMutation(api.flowSessions.activate);
   const logFlowActivity = useMutation(api.flowSessions.logActivity);
   const deactivateFlow = useMutation(api.flowSessions.deactivate);
+  const customPresets = useQuery(
+    api.activityPresets.list,
+    isAuthenticated ? {} : "skip"
+  );
+  const createPreset = useMutation(api.activityPresets.create);
+  const removePreset = useMutation(api.activityPresets.remove);
   const saveChecklist = useMutation(api.checklists.save).withOptimisticUpdate(
     (localStore, args) => {
       const existing = localStore.getQuery(api.checklists.getForDate, { date: args.date });
@@ -430,7 +453,7 @@ export default function HomePage() {
   }, [flowSession?.isActive, flowSession?.date, deactivateFlow]);
 
   const flowSessionLoading = flowSession === undefined;
-  const isFlowMode = !!flowSession && (flowSession.isActive || (flowSession.activities?.length > 0));
+  const isFlowMode = !!flowSession && (flowSession.isActive || (flowSession.activities?.length > 0)) && !checklistOverride;
   const isFlowActive = !!flowSession?.isActive;
   const viewingToday = isToday(currentDate);
 
@@ -445,6 +468,19 @@ export default function HomePage() {
 
   async function handleActivateFlow() {
     await activateFlow({ date: dateStr, dayEndsAt: flowDayEndsAt });
+  }
+
+  async function handleSwitchToChecklist() {
+    if (flowSession?.isActive && flowSession?.currentSegmentStart) {
+      const segmentMs = Date.now() - new Date(flowSession.currentSegmentStart).getTime();
+      if (segmentMs > 60000) {
+        const minutes = Math.round(segmentMs / 60000);
+        if (!confirm(`You have an unlogged ${minutes}-minute segment. Switch to checklist anyway? (The segment will be lost)`)) {
+          return;
+        }
+      }
+    }
+    await deactivateFlow({ date: dateStr, skipTrailingActivity: true });
   }
 
   async function handleLogActivity() {
@@ -592,7 +628,7 @@ export default function HomePage() {
   for (let i = 13; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const dateKey = formatDate(d);
+    const dateKey = formatLocalDate(d);
     const entry = historyData[dateKey];
     const flowEntry = flowHistoryData[dateKey];
     let completionPct = 0;
@@ -606,7 +642,7 @@ export default function HomePage() {
       dateStr: dateKey,
       pct: completionPct,
       hasData: !!entry,
-      isFlowDay: !!flowEntry,
+      isFlowDay: !!flowEntry && flowEntry.activityCount > 0,
     });
   }
 
@@ -619,10 +655,16 @@ export default function HomePage() {
           <div className="subtitle">Hey {displayName} — check off your day</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          {viewingToday && !isFlowMode && !flowSessionLoading && (
-            <button className="btn-flow-toggle" onClick={handleActivateFlow}>
-              Flow
-            </button>
+          {viewingToday && !flowSessionLoading && (
+            isFlowMode ? (
+              <button className="btn-flow-toggle" onClick={handleSwitchToChecklist}>
+                Checklist
+              </button>
+            ) : (
+              <button className="btn-flow-toggle" onClick={handleActivateFlow}>
+                Flow
+              </button>
+            )
           )}
           <button className="btn-theme" onClick={toggleTheme}>
             {isDark ? "☀️" : "🌙"}
@@ -649,13 +691,7 @@ export default function HomePage() {
         <button onClick={() => navigateDate(1)}>›</button>
       </div>
 
-      {flowSessionLoading && viewingToday ? (
-        <div className="flow-stopwatch">
-          <div className="flow-stopwatch-time" style={{ opacity: 0.3 }}>--:--</div>
-          <div className="flow-stopwatch-label">loading...</div>
-        </div>
-      ) : (
-        <>
+      {flowSessionLoading && viewingToday ? null : <>
       {/* Day type toggle (hidden in flow mode) */}
       {!isFlowMode && (
         <div className="day-type-toggle">
@@ -694,6 +730,135 @@ export default function HomePage() {
                       onKeyDown={(e) => e.key === "Enter" && handleLogActivity()}
                       autoFocus
                     />
+                    <div className="flow-preset-section">
+                      <div className="flow-preset-label">Quick add</div>
+                      <div className="flow-preset-pills">
+                        {Array.from(
+                          new Map(
+                            (SCHEDULES[dayType]?.data || []).map((item) => [item.label, item])
+                          ).values()
+                        ).map((item) => (
+                          <button
+                            key={`schedule-${item.label}`}
+                            className={`flow-preset-pill${flowActivityName === item.label ? " active" : ""}`}
+                            style={{
+                              background: flowActivityName === item.label
+                                ? TYPE_COLORS[item.type]?.accent
+                                : TYPE_COLORS[item.type]?.bg,
+                              color: flowActivityName === item.label
+                                ? "#fff"
+                                : TYPE_COLORS[item.type]?.text,
+                            }}
+                            onClick={() => {
+                              if (flowActivityName === item.label) {
+                                setFlowActivityName("");
+                                setFlowActivityCategory("work");
+                              } else {
+                                setFlowActivityName(item.label);
+                                setFlowActivityCategory(item.type);
+                              }
+                            }}
+                          >
+                            {item.icon} {item.label}
+                          </button>
+                        ))}
+                        {(customPresets || []).map((preset) => (
+                          <button
+                            key={`custom-${preset._id}`}
+                            className={`flow-preset-pill custom${flowActivityName === preset.name ? " active" : ""}`}
+                            style={{
+                              background: flowActivityName === preset.name
+                                ? TYPE_COLORS[preset.category]?.accent
+                                : TYPE_COLORS[preset.category]?.bg,
+                              color: flowActivityName === preset.name
+                                ? "#fff"
+                                : TYPE_COLORS[preset.category]?.text,
+                            }}
+                            onClick={() => {
+                              if (flowActivityName === preset.name) {
+                                setFlowActivityName("");
+                                setFlowActivityCategory("work");
+                              } else {
+                                setFlowActivityName(preset.name);
+                                setFlowActivityCategory(preset.category);
+                              }
+                            }}
+                          >
+                            {preset.icon} {preset.name}
+                            <span
+                              className="flow-preset-remove"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removePreset({ id: preset._id });
+                              }}
+                            >
+                              ×
+                            </span>
+                          </button>
+                        ))}
+                        {!showAddPreset ? (
+                          <button
+                            className="flow-preset-pill add-preset"
+                            onClick={() => setShowAddPreset(true)}
+                          >
+                            + Custom
+                          </button>
+                        ) : (
+                          <div className="flow-add-preset-form">
+                            <input
+                              className="flow-preset-input"
+                              type="text"
+                              placeholder="Name"
+                              value={newPresetName}
+                              onChange={(e) => setNewPresetName(e.target.value)}
+                              autoFocus
+                            />
+                            <input
+                              className="flow-preset-input icon"
+                              type="text"
+                              placeholder="Icon"
+                              value={newPresetIcon}
+                              onChange={(e) => setNewPresetIcon(e.target.value)}
+                              style={{ width: "3rem", textAlign: "center" }}
+                            />
+                            <select
+                              className="flow-preset-select"
+                              value={newPresetCategory}
+                              onChange={(e) => setNewPresetCategory(e.target.value)}
+                            >
+                              {FLOW_CATEGORIES.map((cat) => (
+                                <option key={cat.key} value={cat.key}>
+                                  {cat.icon} {cat.label}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              className="btn-flow-save"
+                              disabled={!newPresetName.trim()}
+                              onClick={async () => {
+                                await createPreset({
+                                  name: newPresetName.trim(),
+                                  icon: newPresetIcon,
+                                  category: newPresetCategory,
+                                });
+                                setNewPresetName("");
+                                setNewPresetIcon("⚡");
+                                setNewPresetCategory("work");
+                                setShowAddPreset(false);
+                              }}
+                            >
+                              Add
+                            </button>
+                            <button
+                              className="btn-flow-cancel"
+                              onClick={() => setShowAddPreset(false)}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                     <div className="flow-category-pills">
                       {FLOW_CATEGORIES.map((cat) => (
                         <button
@@ -727,71 +892,77 @@ export default function HomePage() {
             </div>
           )}
 
-          {completedChecklistItems.length > 0 && (
-            <div className="flow-checklist-section">
-              <h3 className="flow-section-title">Completed Before Flow</h3>
-              <div>
-                {completedChecklistItems.map(({ item, index }) => {
-                  const colors = TYPE_COLORS[item.type] || TYPE_COLORS.routine;
-                  return (
-                    <div
-                      key={`${dayType}-${index}-flow-completed`}
-                      className="checklist-item checked"
-                      style={{
-                        background: colors.bg,
-                        borderLeftColor: colors.accent,
-                      }}
-                    >
+          {/* Merged timeline: completed checklist items + flow activities */}
+          {(completedChecklistItems.length > 0 || (flowSession?.activities && flowSession.activities.length > 0)) && (
+            <div className="flow-activity-list">
+              {(() => {
+                type FlowMergedEntry =
+                  | { kind: "checklist"; item: ScheduleItem; index: number; sortTime: number }
+                  | { kind: "flow"; activity: FlowActivity; sortTime: number };
+
+                const merged: FlowMergedEntry[] = [
+                  ...completedChecklistItems.map(({ item, index }) => ({
+                    kind: "checklist" as const,
+                    item,
+                    index,
+                    sortTime: parseScheduleStartMinutes(item.time),
+                  })),
+                  ...(flowSession?.activities || []).map((activity) => ({
+                    kind: "flow" as const,
+                    activity,
+                    sortTime: isoToMinutesSinceMidnight(activity.startedAt),
+                  })),
+                ];
+                merged.sort((a, b) => a.sortTime - b.sortTime);
+
+                return merged.map((entry, i) => {
+                  if (entry.kind === "checklist") {
+                    const colors = TYPE_COLORS[entry.item.type] || TYPE_COLORS.routine;
+                    return (
                       <div
-                        className="checkbox-custom"
-                        style={{
-                          borderColor: "transparent",
-                          background: colors.accent,
-                        }}
+                        key={`${dayType}-${entry.index}-flow-completed`}
+                        className="checklist-item checked"
+                        style={{ background: colors.bg, borderLeftColor: colors.accent }}
                       >
-                        <svg viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M2 7l3.5 3.5L12 4" />
-                        </svg>
+                        <div
+                          className="checkbox-custom"
+                          style={{ borderColor: "transparent", background: colors.accent }}
+                        >
+                          <svg viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M2 7l3.5 3.5L12 4" />
+                          </svg>
+                        </div>
+                        <div className="item-content">
+                          <div className="item-header">
+                            <span className="item-icon">{entry.item.icon}</span>
+                            <span className="item-label" style={{ color: colors.text }}>{entry.item.label}</span>
+                          </div>
+                          <div className="item-time">{entry.item.time}</div>
+                        </div>
                       </div>
-                      <div className="item-content">
-                        <div className="item-header">
-                          <span className="item-icon">{item.icon}</span>
-                          <span className="item-label" style={{ color: colors.text }}>
-                            {item.label}
+                    );
+                  } else {
+                    const colors = TYPE_COLORS[entry.activity.category] || TYPE_COLORS.routine;
+                    return (
+                      <div
+                        key={`flow-${i}`}
+                        className="flow-activity-item"
+                        style={{ background: colors.bg, borderLeftColor: colors.accent }}
+                      >
+                        <div className="flow-activity-info">
+                          <span className="flow-activity-name" style={{ color: colors.text }}>
+                            {entry.activity.name}
+                          </span>
+                          <span className="flow-activity-time">
+                            {formatTime(entry.activity.startedAt)} — {formatTime(entry.activity.loggedAt)}
                           </span>
                         </div>
-                        <div className="item-time">{item.time}</div>
+                        <span className="flow-activity-duration">{formatDuration(entry.activity.durationMs)}</span>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Activity list */}
-          {flowSession?.activities && flowSession.activities.length > 0 && (
-            <div className="flow-activity-list">
-              {[...flowSession.activities].reverse().map((act, i) => {
-                const colors = TYPE_COLORS[act.category] || TYPE_COLORS.routine;
-                return (
-                  <div
-                    key={i}
-                    className="flow-activity-item"
-                    style={{ background: colors.bg, borderLeftColor: colors.accent }}
-                  >
-                    <div className="flow-activity-info">
-                      <span className="flow-activity-name" style={{ color: colors.text }}>
-                        {act.name}
-                      </span>
-                      <span className="flow-activity-time">
-                        {formatTime(act.startedAt)} — {formatTime(act.loggedAt)}
-                      </span>
-                    </div>
-                    <span className="flow-activity-duration">{formatDuration(act.durationMs)}</span>
-                  </div>
-                );
-              })}
+                    );
+                  }
+                });
+              })()}
             </div>
           )}
 
@@ -839,50 +1010,158 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Checklist */}
+          {/* Checklist (with inline flow activities when returning from flow) */}
           <div>
-            {schedule.map((item, i) => {
-              const colors = TYPE_COLORS[item.type] || TYPE_COLORS.routine;
-              const isChecked = !!checked[i];
+            {(() => {
+              const flowActivities = checklistOverride && flowSession?.activities?.length
+                ? flowSession.activities
+                : [];
 
-              return (
-                <div
-                  key={`${dayType}-${i}`}
-                  className={`checklist-item ${isChecked ? "checked" : ""}`}
-                  style={{
-                    background: colors.bg,
-                    borderLeftColor: colors.accent,
-                  }}
-                  onClick={() => toggleItem(i)}
-                >
-                  <div
-                    className="checkbox-custom"
-                    style={{
-                      borderColor: isChecked ? "transparent" : colors.accent,
-                      background: isChecked ? colors.accent : "transparent",
-                    }}
-                  >
-                    <svg viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M2 7l3.5 3.5L12 4" />
-                    </svg>
-                  </div>
-                  <div className="item-content">
-                    <div className="item-header">
-                      <span className="item-icon">{item.icon}</span>
-                      <span className="item-label" style={{ color: colors.text }}>
-                        {item.label}
-                      </span>
+              if (flowActivities.length === 0) {
+                return schedule.map((item, i) => {
+                  const colors = TYPE_COLORS[item.type] || TYPE_COLORS.routine;
+                  const isChecked = !!checked[i];
+                  return (
+                    <div
+                      key={`${dayType}-${i}`}
+                      className={`checklist-item ${isChecked ? "checked" : ""}`}
+                      style={{ background: colors.bg, borderLeftColor: colors.accent }}
+                      onClick={() => toggleItem(i)}
+                    >
+                      <div
+                        className="checkbox-custom"
+                        style={{
+                          borderColor: isChecked ? "transparent" : colors.accent,
+                          background: isChecked ? colors.accent : "transparent",
+                        }}
+                      >
+                        <svg viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M2 7l3.5 3.5L12 4" />
+                        </svg>
+                      </div>
+                      <div className="item-content">
+                        <div className="item-header">
+                          <span className="item-icon">{item.icon}</span>
+                          <span className="item-label" style={{ color: colors.text }}>{item.label}</span>
+                        </div>
+                        <div className="item-time">{item.time}</div>
+                      </div>
                     </div>
-                    <div className="item-time">{item.time}</div>
-                  </div>
-                </div>
-              );
-            })}
+                  );
+                });
+              }
+
+              // Build merged timeline
+              type MergedEntry =
+                | { kind: "checklist"; item: ScheduleItem; index: number; sortTime: number }
+                | { kind: "flow"; activity: FlowActivity; sortTime: number };
+
+              const merged: MergedEntry[] = [
+                ...schedule.map((item, index) => ({
+                  kind: "checklist" as const,
+                  item,
+                  index,
+                  sortTime: parseScheduleStartMinutes(item.time),
+                })),
+                ...flowActivities.map((activity) => ({
+                  kind: "flow" as const,
+                  activity,
+                  sortTime: isoToMinutesSinceMidnight(activity.startedAt),
+                })),
+              ];
+              merged.sort((a, b) => a.sortTime - b.sortTime);
+
+              return merged.map((entry, i) => {
+                if (entry.kind === "checklist") {
+                  const colors = TYPE_COLORS[entry.item.type] || TYPE_COLORS.routine;
+                  const isChecked = !!checked[entry.index];
+                  return (
+                    <div
+                      key={`${dayType}-${entry.index}`}
+                      className={`checklist-item ${isChecked ? "checked" : ""}`}
+                      style={{ background: colors.bg, borderLeftColor: colors.accent }}
+                      onClick={() => toggleItem(entry.index)}
+                    >
+                      <div
+                        className="checkbox-custom"
+                        style={{
+                          borderColor: isChecked ? "transparent" : colors.accent,
+                          background: isChecked ? colors.accent : "transparent",
+                        }}
+                      >
+                        <svg viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M2 7l3.5 3.5L12 4" />
+                        </svg>
+                      </div>
+                      <div className="item-content">
+                        <div className="item-header">
+                          <span className="item-icon">{entry.item.icon}</span>
+                          <span className="item-label" style={{ color: colors.text }}>{entry.item.label}</span>
+                        </div>
+                        <div className="item-time">{entry.item.time}</div>
+                      </div>
+                    </div>
+                  );
+                } else {
+                  const colors = TYPE_COLORS[entry.activity.category] || TYPE_COLORS.routine;
+                  return (
+                    <div
+                      key={`flow-${i}`}
+                      className="checklist-item checked flow-inline"
+                      style={{ background: colors.bg, borderLeftColor: colors.accent }}
+                    >
+                      <div className="flow-inline-badge">⚡</div>
+                      <div className="item-content">
+                        <div className="item-header">
+                          <span className="item-label" style={{ color: colors.text }}>
+                            {entry.activity.name}
+                          </span>
+                          <span className="flow-inline-duration">{formatDuration(entry.activity.durationMs)}</span>
+                        </div>
+                        <div className="item-time">
+                          {formatTime(entry.activity.startedAt)} — {formatTime(entry.activity.loggedAt)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+              });
+            })()}
           </div>
+
+          {/* Flow summary (shown when returning from flow) */}
+          {checklistOverride && Object.keys(categorySummary).length > 0 && (
+            <div className="flow-summary">
+              <h3>Flow Summary</h3>
+              {Object.entries(categorySummary)
+                .sort(([, a], [, b]) => b - a)
+                .map(([cat, ms]) => {
+                  const colors = TYPE_COLORS[cat] || TYPE_COLORS.routine;
+                  const catActivities = (flowSession?.activities || []).filter(a => a.category === cat);
+                  return (
+                    <div key={cat} className="flow-summary-category">
+                      <div className="flow-summary-row">
+                        <span className="flow-summary-dot" style={{ background: colors.accent }} />
+                        <span className="flow-summary-label">{cat}</span>
+                        <span className="flow-summary-duration">{formatDuration(ms)}</span>
+                      </div>
+                      {catActivities.map((act, i) => (
+                        <div key={i} className="flow-summary-activity">
+                          <span className="flow-summary-activity-name">{act.name}</span>
+                          <span className="flow-summary-duration">{formatDuration(act.durationMs)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              <div className="flow-summary-total">
+                Total: {formatDuration(Object.values(categorySummary).reduce((a, b) => a + b, 0))}
+              </div>
+            </div>
+          )}
         </>
       )}
-        </>
-      )}
+      </>}
 
       {/* History streak */}
       <div className="history-section">
