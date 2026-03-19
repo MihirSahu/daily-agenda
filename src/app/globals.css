@@ -623,7 +623,7 @@ html.dark .btn-flow-log:hover {
   border: 1.5px solid var(--border);
   border-radius: 8px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
   transition: border-color 0.2s;
   background: var(--bg-card);
@@ -637,6 +637,143 @@ html.dark .btn-flow-log:hover {
 
 html.dark .flow-log-input:focus {
   border-color: #a88ce0;
+}
+
+.checklist-item.flow-inline {
+  cursor: default;
+  opacity: 0.9;
+}
+
+.flow-inline-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.flow-inline-duration {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.7;
+  margin-left: auto;
+}
+
+.flow-preset-section {
+  margin-bottom: 12px;
+}
+
+.flow-preset-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #999;
+  margin-bottom: 6px;
+}
+
+.flow-preset-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.flow-preset-pill {
+  padding: 4px 8px;
+  font-size: 10px;
+  font-family: inherit;
+  font-weight: 500;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.2px;
+  position: relative;
+}
+
+.flow-preset-pill:hover {
+  filter: brightness(0.92);
+}
+
+.flow-preset-pill.active {
+  font-weight: 700;
+}
+
+.flow-preset-pill.add-preset {
+  background: transparent;
+  border: 1px dashed #666;
+  color: #999;
+  font-weight: 600;
+}
+
+.flow-preset-pill.add-preset:hover {
+  border-color: #999;
+  color: #ccc;
+}
+
+.flow-preset-remove {
+  margin-left: 4px;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  font-weight: 700;
+}
+
+.flow-preset-pill.custom:hover .flow-preset-remove {
+  opacity: 0.7;
+}
+
+.flow-preset-remove:hover {
+  opacity: 1 !important;
+}
+
+.flow-add-preset-form {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.flow-preset-input {
+  padding: 4px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  background: #fff;
+  color: #333;
+  width: 8rem;
+}
+
+html.dark .flow-preset-input {
+  background: #1a1a2e;
+  border-color: #3a3a5a;
+  color: #e0e0e0;
+}
+
+.flow-preset-select {
+  padding: 4px 6px;
+  font-size: 11px;
+  font-family: inherit;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  background: #fff;
+  color: #333;
+}
+
+html.dark .flow-preset-select {
+  background: #1a1a2e;
+  border-color: #3a3a5a;
+  color: #e0e0e0;
+}
+
+.flow-add-preset-form .btn-flow-save,
+.flow-add-preset-form .btn-flow-cancel {
+  padding: 4px 10px;
+  font-size: 11px;
 }
 
 .flow-category-pills {
@@ -782,12 +919,30 @@ html.dark .btn-flow-save {
   color: var(--text-muted);
 }
 
+.flow-summary-category {
+  margin-bottom: 10px;
+}
+
 .flow-summary-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   font-size: 13px;
+}
+
+.flow-summary-activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+  padding-left: 16px;
+  font-size: 12px;
+}
+
+.flow-summary-activity-name {
+  flex: 1;
+  color: var(--text-secondary);
 }
 
 .flow-summary-dot {

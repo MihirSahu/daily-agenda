@@ -27,9 +27,17 @@ export default defineSchema({
         loggedAt: v.string(),
       })
     ),
+    switchedToChecklist: v.optional(v.boolean()),
     activatedAt: v.string(),
     updatedAt: v.string(),
   })
     .index("by_user_date", ["userId", "date"])
     .index("by_userId", ["userId"]),
+
+  activityPresets: defineTable({
+    userId: v.string(),
+    name: v.string(),
+    icon: v.string(),
+    category: v.string(),
+  }).index("by_userId", ["userId"]),
 });

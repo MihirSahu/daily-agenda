@@ -165,6 +165,7 @@ export const activate = mutation({
         isActive: true,
         currentSegmentStart: now,
         dayEndsAt: args.dayEndsAt,
+        switchedToChecklist: false,
         updatedAt: now,
       });
     } else {
@@ -227,7 +228,7 @@ export const logActivity = mutation({
 });
 
 export const deactivate = mutation({
-  args: { date: v.string() },
+  args: { date: v.string(), skipTrailingActivity: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated");
@@ -248,12 +249,14 @@ export const deactivate = mutation({
         activities?: typeof session.activities;
         isActive: boolean;
         updatedAt: string;
+        switchedToChecklist?: boolean;
       } = {
         isActive: false,
         updatedAt,
+        ...(args.skipTrailingActivity ? { switchedToChecklist: true } : {}),
       };
 
-      if (session.isActive && session.currentSegmentStart) {
+      if (session.isActive && session.currentSegmentStart && !args.skipTrailingActivity) {
         const startedAtMs = new Date(session.currentSegmentStart).getTime();
         const durationMs = Math.max(60000, endedAtMs - startedAtMs);
 
