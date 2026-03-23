@@ -257,11 +257,28 @@ body {
 }
 
 .date-nav .date-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   font-family: "Space Grotesk", sans-serif;
   font-size: 16px;
   font-weight: 600;
   flex: 1;
   text-align: center;
+}
+
+.date-nav .date-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.date-nav .date-sub {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  color: var(--text-secondary);
 }
 
 .date-nav .today-badge {
@@ -273,42 +290,6 @@ body {
   margin-left: 8px;
   font-weight: 500;
   letter-spacing: 0.5px;
-}
-
-/* Day type toggle */
-.day-type-toggle {
-  display: flex;
-  gap: 0;
-  margin-bottom: 24px;
-  border: 1.5px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-  width: fit-content;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.day-type-btn {
-  padding: 10px 18px;
-  font-size: 12px;
-  font-weight: 600;
-  font-family: "IBM Plex Mono", monospace;
-  border: none;
-  cursor: pointer;
-  background: transparent;
-  color: var(--text-secondary);
-  letter-spacing: 0.5px;
-  transition: all 0.2s;
-  border-right: 1px solid var(--border);
-}
-
-.day-type-btn:last-child {
-  border-right: none;
-}
-
-.day-type-btn.active {
-  background: var(--btn-bg);
-  color: var(--btn-text);
 }
 
 /* Progress bar */
@@ -997,11 +978,6 @@ html.dark .btn-flow-save {
 
   .date-nav button {
     padding: 10px 14px;
-  }
-
-  .day-type-btn {
-    padding: 8px 12px;
-    font-size: 11px;
   }
 
   .checklist-item {

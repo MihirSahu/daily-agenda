@@ -18,6 +18,12 @@ interface TypeColor {
   accent: string;
 }
 
+interface ScheduleDefinition {
+  data: ScheduleItem[];
+  label: string;
+  sub: string;
+}
+
 interface ExportChecklistRecord {
   date: string;
   dayType: string;
@@ -51,36 +57,38 @@ const FLOW_CATEGORIES = [
   { key: "free", label: "Free", icon: "✨" },
 ];
 
+const FLOW_QUICK_ADD_ITEMS: ScheduleItem[] = [
+  { time: "", label: "Errands", icon: "🛍️", type: "routine" },
+];
+
 const WEEKDAY_GYM: ScheduleItem[] = [
   { time: "7:00–7:10 AM", label: "Wake Up", icon: "☀️", type: "routine" },
-  { time: "7:10–8:10 AM", label: "Workout", icon: "💪", type: "fitness" },
-  { time: "8:10–8:40 AM", label: "Get Ready", icon: "🚿", type: "routine" },
-  { time: "8:40–9:15 AM", label: "Breakfast", icon: "🍳", type: "meals" },
-  { time: "9:15–9:30 AM", label: "Buffer / Light Reading", icon: "📖", type: "growth" },
-  { time: "9:30–9:45 AM", label: "Commute to Work", icon: "🚗", type: "transit" },
-  { time: "10:00 AM–6:00 PM", label: "Work", icon: "💼", type: "work" },
-  { time: "6:00–6:15 PM", label: "Commute Home", icon: "🚗", type: "transit" },
-  { time: "6:15–6:30 PM", label: "Decompress", icon: "🧘", type: "routine" },
-  { time: "6:30–7:00 PM", label: "Reheat + Eat Dinner", icon: "🍽️", type: "meals" },
+  { time: "7:10–7:20 AM", label: "Brush", icon: "🪥", type: "routine" },
+  { time: "7:20–8:20 AM", label: "Workout", icon: "💪", type: "fitness" },
+  { time: "8:20–8:50 AM", label: "Get Ready", icon: "🚿", type: "routine" },
+  { time: "8:50–9:15 AM", label: "Breakfast", icon: "🍳", type: "meals" },
+  { time: "9:15–9:30 AM", label: "Commute", icon: "🚗", type: "transit" },
+  { time: "9:30 AM–5:30 PM", label: "Work", icon: "💼", type: "work" },
+  { time: "5:30–5:45 PM", label: "Commute", icon: "🚗", type: "transit" },
+  { time: "5:45–6:15 PM", label: "Decompress", icon: "🧘", type: "routine" },
+  { time: "6:15–7:00 PM", label: "Dinner", icon: "🍽️", type: "meals" },
   { time: "7:00–10:15 PM", label: "Personal Projects", icon: "🛠️", type: "projects" },
   { time: "10:15–10:40 PM", label: "Reading", icon: "📚", type: "growth" },
   { time: "10:40–11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
 ];
 
 const WEEKDAY_BOULDER: ScheduleItem[] = [
-  { time: "7:00–7:20 AM", label: "Wake Up + Get Ready", icon: "☀️", type: "routine" },
-  { time: "7:20–8:30 AM", label: "Personal Projects (AM)", icon: "🛠️", type: "projects" },
-  { time: "8:30–9:00 AM", label: "Breakfast", icon: "🍳", type: "meals" },
-  { time: "9:00–9:30 AM", label: "Reading", icon: "📖", type: "growth" },
-  { time: "9:30–9:45 AM", label: "Commute to Work", icon: "🚗", type: "transit" },
-  { time: "10:00 AM–6:00 PM", label: "Work", icon: "💼", type: "work" },
-  { time: "6:00–6:15 PM", label: "Commute Home", icon: "🚗", type: "transit" },
-  { time: "6:15–6:30 PM", label: "Change + Light Snack", icon: "🧘", type: "routine" },
-  { time: "6:30–7:00 PM", label: "Commute to Gym", icon: "🚗", type: "transit" },
-  { time: "7:00–8:00 PM", label: "Bouldering", icon: "🧗", type: "fitness" },
-  { time: "8:00–8:30 PM", label: "Commute Home", icon: "🚗", type: "transit" },
-  { time: "8:30–9:00 PM", label: "Shower + Reheat + Eat", icon: "🍽️", type: "meals" },
-  { time: "9:00–10:15 PM", label: "Personal Projects (PM)", icon: "🛠️", type: "projects" },
+  { time: "7:00–7:10 AM", label: "Wake Up", icon: "☀️", type: "routine" },
+  { time: "7:10–7:20 AM", label: "Brush", icon: "🪥", type: "routine" },
+  { time: "7:20–8:20 AM", label: "Bouldering", icon: "🧗", type: "fitness" },
+  { time: "8:20–8:50 AM", label: "Get Ready", icon: "🚿", type: "routine" },
+  { time: "8:50–9:15 AM", label: "Breakfast", icon: "🍳", type: "meals" },
+  { time: "9:15–9:30 AM", label: "Commute", icon: "🚗", type: "transit" },
+  { time: "9:30 AM–5:30 PM", label: "Work", icon: "💼", type: "work" },
+  { time: "5:30–5:45 PM", label: "Commute", icon: "🚗", type: "transit" },
+  { time: "5:45–6:15 PM", label: "Decompress", icon: "🧘", type: "routine" },
+  { time: "6:15–7:00 PM", label: "Dinner", icon: "🍽️", type: "meals" },
+  { time: "7:00–10:15 PM", label: "Personal Projects", icon: "🛠️", type: "projects" },
   { time: "10:15–10:40 PM", label: "Reading", icon: "📚", type: "growth" },
   { time: "10:40–11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
 ];
@@ -92,20 +100,27 @@ const WEEKEND: ScheduleItem[] = [
   { time: "8:45–9:30 AM", label: "Breakfast", icon: "🍳", type: "meals" },
   { time: "9:30–10:00 AM", label: "Reading", icon: "📚", type: "growth" },
   { time: "10:00 AM–1:00 PM", label: "Personal Projects", icon: "🛠️", type: "projects" },
-  { time: "1:00–2:00 PM", label: "Meal Prep + Lunch", icon: "🔪", type: "meals" },
+  { time: "1:00–1:30 PM", label: "Meal Prep", icon: "🔪", type: "meals" },
+  { time: "1:30–2:00 PM", label: "Lunch", icon: "🍽️", type: "meals" },
   { time: "2:00–6:00 PM", label: "Free Time", icon: "✨", type: "free" },
   { time: "6:00–6:15 PM", label: "Reading", icon: "📖", type: "growth" },
-  { time: "6:15–6:45 PM", label: "Eat Dinner", icon: "🍽️", type: "meals" },
-  { time: "6:45–10:30 PM", label: "Free Time", icon: "🎮", type: "free" },
+  { time: "6:15–6:45 PM", label: "Dinner", icon: "🍽️", type: "meals" },
+  { time: "6:45–10:30 PM", label: "Free Time", icon: "✨", type: "free" },
   { time: "10:30–10:45 PM", label: "Reading", icon: "📚", type: "growth" },
   { time: "10:45–11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
 ];
 
-const SCHEDULES: Record<string, { data: ScheduleItem[]; label: string; sub: string }> = {
+const SCHEDULES: Record<string, ScheduleDefinition> = {
   gym: { data: WEEKDAY_GYM, label: "Gym Day", sub: "2–3x/wk" },
   boulder: { data: WEEKDAY_BOULDER, label: "Boulder Day", sub: "2–3x/wk" },
   weekend: { data: WEEKEND, label: "Weekend", sub: "Sat–Sun" },
 };
+
+const ALL_SCHEDULE_ITEMS = Object.values(SCHEDULES).flatMap((schedule) => schedule.data);
+
+function getScheduleMeta(dayType: string): ScheduleDefinition {
+  return SCHEDULES[dayType] || SCHEDULES.gym;
+}
 
 const LIGHT_TYPE_COLORS: Record<string, TypeColor> = {
   routine: { bg: "#f0f0ef", text: "#6b6b6b", accent: "#a0a0a0" },
@@ -345,7 +360,6 @@ export default function HomePage() {
   const { isAuthenticated, isLoading: isConvexLoading } = useConvexAuth();
   const convex = useConvex();
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [dayType, setDayType] = useState(getDefaultDayType(new Date()));
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [isDark, setIsDark] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -502,8 +516,9 @@ export default function HomePage() {
     localStorage.setItem("theme", next ? "dark" : "light");
   }
 
+  const dayType = getDefaultDayType(currentDate);
   const TYPE_COLORS = isDark ? DARK_TYPE_COLORS : LIGHT_TYPE_COLORS;
-  const scheduleMeta = SCHEDULES[dayType] || SCHEDULES.gym;
+  const scheduleMeta = getScheduleMeta(dayType);
   const schedule = scheduleMeta.data;
   const checkedCount = Object.values(checked).filter(Boolean).length;
   const totalCount = schedule.length;
@@ -516,10 +531,8 @@ export default function HomePage() {
   useEffect(() => {
     if (checklist === undefined) return; // still loading
     if (checklist) {
-      setDayType(checklist.dayType || getDefaultDayType(currentDate));
       setChecked((checklist.checked as Record<string, boolean>) || {});
     } else {
-      setDayType(getDefaultDayType(currentDate));
       setChecked({});
     }
   }, [checklist, currentDate]);
@@ -530,17 +543,10 @@ export default function HomePage() {
     saveChecklist({ date: dateStr, dayType, checked: newChecked });
   }
 
-  function changeDayType(type: string) {
-    setDayType(type);
-    setChecked({});
-    saveChecklist({ date: dateStr, dayType: type, checked: {} });
-  }
-
   function navigateDate(offset: number) {
     const newDate = new Date(currentDate);
     newDate.setDate(newDate.getDate() + offset);
     setCurrentDate(newDate);
-    setDayType(getDefaultDayType(newDate));
     setChecked({});
   }
 
@@ -575,10 +581,11 @@ export default function HomePage() {
         const recordDate = parseDateKey(dateKey);
         const checklistRecord = checklistByDate.get(dateKey);
         const flowRecord = flowByDate.get(dateKey);
+        const recordDayType = getDefaultDayType(recordDate);
         const recordSchedule = checklistRecord
-          ? SCHEDULES[checklistRecord.dayType] || {
+          ? SCHEDULES[recordDayType] || {
               data: [],
-              label: checklistRecord.dayType,
+              label: recordDayType,
               sub: "",
             }
           : null;
@@ -633,7 +640,7 @@ export default function HomePage() {
     const flowEntry = flowHistoryData[dateKey];
     let completionPct = 0;
     if (entry && entry.checked) {
-      const total = SCHEDULES[entry.dayType]?.data?.length || 1;
+      const total = getScheduleMeta(getDefaultDayType(d)).data.length || 1;
       const done = Object.values(entry.checked).filter(Boolean).length;
       completionPct = Math.round((done / total) * 100);
     }
@@ -685,28 +692,16 @@ export default function HomePage() {
       <div className="date-nav">
         <button onClick={() => navigateDate(-1)}>‹</button>
         <div className="date-display">
-          {displayDate(currentDate)}
-          {isToday(currentDate) && <span className="today-badge">TODAY</span>}
+          <div className="date-main">
+            {displayDate(currentDate)}
+            {isToday(currentDate) && <span className="today-badge">TODAY</span>}
+          </div>
+          <div className="date-sub">{scheduleMeta.label}</div>
         </div>
         <button onClick={() => navigateDate(1)}>›</button>
       </div>
 
       {flowSessionLoading && viewingToday ? null : <>
-      {/* Day type toggle (hidden in flow mode) */}
-      {!isFlowMode && (
-        <div className="day-type-toggle">
-          {Object.entries(SCHEDULES).map(([key, val]) => (
-            <button
-              key={key}
-              className={`day-type-btn ${dayType === key ? "active" : ""}`}
-              onClick={() => changeDayType(key)}
-            >
-              {val.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {isFlowMode ? (
         <>
           {/* Flow Mode Panel */}
@@ -735,7 +730,7 @@ export default function HomePage() {
                       <div className="flow-preset-pills">
                         {Array.from(
                           new Map(
-                            (SCHEDULES[dayType]?.data || []).map((item) => [item.label, item])
+                            [...ALL_SCHEDULE_ITEMS, ...FLOW_QUICK_ADD_ITEMS].map((item) => [item.label, item])
                           ).values()
                         ).map((item) => (
                           <button
