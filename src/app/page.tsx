@@ -1,287 +1,42 @@
 "use client";
+import Link from "next/link";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useUser, SignOutButton } from "@clerk/nextjs";
 import JSZip from "jszip";
 import { useQuery, useMutation, useConvexAuth, useConvex } from "convex/react";
 import { api } from "../../convex/_generated/api";
-
-interface ScheduleItem {
-  time: string;
-  label: string;
-  icon: string;
-  type: string;
-}
-
-interface TypeColor {
-  bg: string;
-  text: string;
-  accent: string;
-}
-
-interface ScheduleDefinition {
-  data: ScheduleItem[];
-  label: string;
-  sub: string;
-}
-
-interface ExportChecklistRecord {
-  date: string;
-  dayType: string;
-  checked: Record<string, boolean>;
-  updatedAt: string;
-}
-
-interface FlowActivity {
-  name: string;
-  category: string;
-  durationMs: number;
-  startedAt: string;
-  loggedAt: string;
-}
-
-interface ExportFlowRecord {
-  date: string;
-  activities: FlowActivity[];
-  activatedAt: string;
-  updatedAt: string;
-}
-
-interface FlowSelectableItem {
-  id: string;
-  label: string;
-  category: string;
-  icon: string;
-}
-
-const DEFAULT_FLOW_CATEGORY_KEY = "work";
-const MULTISELECT_CATEGORY_KEY = "multiselect";
-const MULTISELECT_NAME_SEPARATOR = " + ";
-
-const FLOW_CATEGORIES = [
-  { key: "work", label: "Work", icon: "💼" },
-  { key: "fitness", label: "Fitness", icon: "💪" },
-  { key: "meals", label: "Meals", icon: "🍽️" },
-  { key: "projects", label: "Projects", icon: "🛠️" },
-  { key: "growth", label: "Growth", icon: "📚" },
-  { key: "routine", label: "Routine", icon: "☀️" },
-  { key: "transit", label: "Transit", icon: "🚗" },
-  { key: "free", label: "Free", icon: "✨" },
-  { key: MULTISELECT_CATEGORY_KEY, label: "Multiselect", icon: "➕" },
-] as const;
-
-const FLOW_CATEGORY_BY_KEY = Object.fromEntries(
-  FLOW_CATEGORIES.map((category) => [category.key, category])
-) as Record<string, (typeof FLOW_CATEGORIES)[number]>;
-
-const FLOW_QUICK_ADD_ITEMS: ScheduleItem[] = [
-  { time: "", label: "Shower", icon: "🚿", type: "routine" },
-  { time: "", label: "Errands", icon: "🛍️", type: "routine" },
-];
-
-const WEEKDAY_GYM: ScheduleItem[] = [
-  { time: "7:00–7:10 AM", label: "Wake Up", icon: "☀️", type: "routine" },
-  { time: "7:10–7:20 AM", label: "Brush", icon: "🪥", type: "routine" },
-  { time: "7:20–8:20 AM", label: "Workout", icon: "💪", type: "fitness" },
-  { time: "8:20–8:50 AM", label: "Get Ready", icon: "🚿", type: "routine" },
-  { time: "8:50–9:15 AM", label: "Breakfast", icon: "🍳", type: "meals" },
-  { time: "9:15–9:30 AM", label: "Commute", icon: "🚗", type: "transit" },
-  { time: "9:30 AM–5:30 PM", label: "Work", icon: "💼", type: "work" },
-  { time: "5:30–5:45 PM", label: "Commute", icon: "🚗", type: "transit" },
-  { time: "5:45–6:15 PM", label: "Decompress", icon: "🧘", type: "routine" },
-  { time: "6:15–7:00 PM", label: "Dinner", icon: "🍽️", type: "meals" },
-  { time: "7:00–10:15 PM", label: "Personal Projects", icon: "🛠️", type: "projects" },
-  { time: "10:15–10:40 PM", label: "Reading", icon: "📚", type: "growth" },
-  { time: "10:40–11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
-];
-
-const WEEKDAY_BOULDER: ScheduleItem[] = [
-  { time: "7:00–7:10 AM", label: "Wake Up", icon: "☀️", type: "routine" },
-  { time: "7:10–7:20 AM", label: "Brush", icon: "🪥", type: "routine" },
-  { time: "7:20–8:20 AM", label: "Bouldering", icon: "🧗", type: "fitness" },
-  { time: "8:20–8:50 AM", label: "Get Ready", icon: "🚿", type: "routine" },
-  { time: "8:50–9:15 AM", label: "Breakfast", icon: "🍳", type: "meals" },
-  { time: "9:15–9:30 AM", label: "Commute", icon: "🚗", type: "transit" },
-  { time: "9:30 AM–5:30 PM", label: "Work", icon: "💼", type: "work" },
-  { time: "5:30–5:45 PM", label: "Commute", icon: "🚗", type: "transit" },
-  { time: "5:45–6:15 PM", label: "Decompress", icon: "🧘", type: "routine" },
-  { time: "6:15–7:00 PM", label: "Dinner", icon: "🍽️", type: "meals" },
-  { time: "7:00–10:15 PM", label: "Personal Projects", icon: "🛠️", type: "projects" },
-  { time: "10:15–10:40 PM", label: "Reading", icon: "📚", type: "growth" },
-  { time: "10:40–11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
-];
-
-const WEEKEND: ScheduleItem[] = [
-  { time: "7:00–7:15 AM", label: "Wake Up", icon: "☀️", type: "routine" },
-  { time: "7:15–8:15 AM", label: "Workout", icon: "💪", type: "fitness" },
-  { time: "8:15–8:45 AM", label: "Get Ready", icon: "🚿", type: "routine" },
-  { time: "8:45–9:30 AM", label: "Breakfast", icon: "🍳", type: "meals" },
-  { time: "9:30–10:00 AM", label: "Reading", icon: "📚", type: "growth" },
-  { time: "10:00 AM–1:00 PM", label: "Personal Projects", icon: "🛠️", type: "projects" },
-  { time: "1:00–1:30 PM", label: "Meal Prep", icon: "🔪", type: "meals" },
-  { time: "1:30–2:00 PM", label: "Lunch", icon: "🍽️", type: "meals" },
-  { time: "2:00–6:00 PM", label: "Free Time", icon: "✨", type: "free" },
-  { time: "6:00–6:15 PM", label: "Reading", icon: "📖", type: "growth" },
-  { time: "6:15–6:45 PM", label: "Dinner", icon: "🍽️", type: "meals" },
-  { time: "6:45–10:30 PM", label: "Free Time", icon: "✨", type: "free" },
-  { time: "10:30–10:45 PM", label: "Reading", icon: "📚", type: "growth" },
-  { time: "10:45–11:00 PM", label: "Night Routine", icon: "🪥", type: "routine" },
-];
-
-const SCHEDULES: Record<string, ScheduleDefinition> = {
-  gym: { data: WEEKDAY_GYM, label: "Gym Day", sub: "2–3x/wk" },
-  boulder: { data: WEEKDAY_BOULDER, label: "Boulder Day", sub: "2–3x/wk" },
-  weekend: { data: WEEKEND, label: "Weekend", sub: "Sat–Sun" },
-};
-
-const ALL_SCHEDULE_ITEMS = Object.values(SCHEDULES).flatMap((schedule) => schedule.data);
-
-const BUILTIN_FLOW_SELECT_ITEMS: FlowSelectableItem[] = Array.from(
-  new Map(
-    [...ALL_SCHEDULE_ITEMS, ...FLOW_QUICK_ADD_ITEMS].map((item) => [
-      item.label,
-      {
-        id: `builtin:${item.label}`,
-        label: item.label,
-        category: item.type,
-        icon: item.icon,
-      },
-    ])
-  ).values()
-);
-
-function getScheduleMeta(dayType: string): ScheduleDefinition {
-  return SCHEDULES[dayType] || SCHEDULES.gym;
-}
-
-const LIGHT_TYPE_COLORS: Record<string, TypeColor> = {
-  routine: { bg: "#f0f0ef", text: "#6b6b6b", accent: "#a0a0a0" },
-  fitness: { bg: "#fef3e2", text: "#b5651d", accent: "#e8943a" },
-  meals: { bg: "#f0f7ee", text: "#4a7c3f", accent: "#6aad5a" },
-  work: { bg: "#eef2f9", text: "#3d5a99", accent: "#5b7ec2" },
-  transit: { bg: "#f5f0f8", text: "#7b6b8a", accent: "#9d8aaf" },
-  projects: { bg: "#fff8e6", text: "#9a7b2d", accent: "#c9a83e" },
-  growth: { bg: "#eef8f8", text: "#3a7d7d", accent: "#5aadad" },
-  sleep: { bg: "#eeeef5", text: "#5555a0", accent: "#7777c2" },
-  free: { bg: "#fdf0f4", text: "#a05070", accent: "#d06a90" },
-  multiselect: { bg: "#f3effb", text: "#6c53a5", accent: "#8e71cc" },
-};
-
-const DARK_TYPE_COLORS: Record<string, TypeColor> = {
-  routine: { bg: "#2a2a28", text: "#b0b0b0", accent: "#777" },
-  fitness: { bg: "#2e2418", text: "#e8a85a", accent: "#c97a2a" },
-  meals: { bg: "#1c2e1a", text: "#7cc06f", accent: "#5a9a4f" },
-  work: { bg: "#1a2240", text: "#8eaadd", accent: "#5b7ec2" },
-  transit: { bg: "#261e30", text: "#b8a0cc", accent: "#8e75a8" },
-  projects: { bg: "#2e2a15", text: "#ddbf55", accent: "#b89830" },
-  growth: { bg: "#1a2e2e", text: "#6fc0c0", accent: "#4a9999" },
-  sleep: { bg: "#1e1e30", text: "#9999d0", accent: "#6666aa" },
-  free: { bg: "#301a22", text: "#d88aa5", accent: "#b85a78" },
-  multiselect: { bg: "#241d34", text: "#c3afea", accent: "#9c7be0" },
-};
-
-function displayDate(date: Date): string {
-  return date.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function displayLongDate(date: Date): string {
-  return date.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatLocalDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function getLocalDayEndIso(date: Date): string {
-  const dayEnd = new Date(date);
-  dayEnd.setDate(dayEnd.getDate() + 1);
-  dayEnd.setHours(0, 0, 0, 0);
-  return dayEnd.toISOString();
-}
-
-function parseDateKey(dateStr: string): Date {
-  const [year, month, day] = dateStr.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
-function isToday(date: Date): boolean {
-  const today = new Date();
-  return formatLocalDate(date) === formatLocalDate(today);
-}
-
-function getDefaultDayType(date: Date): string {
-  const day = date.getDay();
-  if (day === 0 || day === 6) return "weekend";
-  if (day === 2 || day === 4) return "boulder";
-  return "gym";
-}
-
-function formatElapsed(ms: number): string {
-  const totalSec = Math.floor(ms / 1000);
-  const hrs = Math.floor(totalSec / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  if (hrs > 0) return `${hrs}:${pad(mins)}:${pad(secs)}`;
-  return `${pad(mins)}:${pad(secs)}`;
-}
-
-function formatDuration(ms: number): string {
-  const totalMin = Math.round(ms / 60000);
-  if (totalMin < 60) return `${totalMin}m`;
-  const hrs = Math.floor(totalMin / 60);
-  const mins = totalMin % 60;
-  if (mins === 0) return `${hrs}h`;
-  return `${hrs}h ${mins}m`;
-}
-
-function formatTime(isoStr: string): string {
-  const d = new Date(isoStr);
-  return d.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
-
-function formatFlowCategoryLabel(category: string): string {
-  return (
-    FLOW_CATEGORY_BY_KEY[category]?.label ||
-    category.charAt(0).toUpperCase() + category.slice(1)
-  );
-}
-
-function formatFlowSelectionName(items: Array<Pick<FlowSelectableItem, "label">>): string {
-  return items.map((item) => item.label).join(MULTISELECT_NAME_SEPARATOR);
-}
-
-function parseScheduleStartMinutes(timeStr: string): number {
-  const startPart = timeStr.split("–")[0].trim();
-  const isPM = /PM/i.test(timeStr.split("–")[0]) || (/PM/i.test(timeStr) && !/AM/i.test(timeStr.split("–")[0]));
-  const isAM = /AM/i.test(timeStr.split("–")[0]) || (/AM/i.test(timeStr) && !/PM/i.test(timeStr.split("–")[0]));
-  const cleaned = startPart.replace(/\s*(AM|PM)/i, "");
-  const [h, m] = cleaned.split(":").map(Number);
-  let hours = h;
-  if (isPM && h !== 12) hours += 12;
-  if (isAM && h === 12) hours = 0;
-  return hours * 60 + (m || 0);
-}
-
-function isoToMinutesSinceMidnight(isoStr: string): number {
-  const d = new Date(isoStr);
-  return d.getHours() * 60 + d.getMinutes();
-}
+import { useTheme } from "@/hooks/useTheme";
+import {
+  BUILTIN_FLOW_SELECT_ITEMS,
+  DARK_TYPE_COLORS,
+  DEFAULT_FLOW_CATEGORY_KEY,
+  displayDate,
+  displayLongDate,
+  FLOW_CATEGORIES,
+  formatDuration,
+  formatElapsed,
+  formatFlowCategoryLabel,
+  formatFlowSelectionName,
+  formatLocalDate,
+  formatTime,
+  getDefaultDayType,
+  getLocalDayEndIso,
+  getMonthFolder,
+  getScheduleMeta,
+  getWeekFolder,
+  isoToMinutesSinceMidnight,
+  isToday,
+  LIGHT_TYPE_COLORS,
+  MULTISELECT_CATEGORY_KEY,
+  parseDateKey,
+  parseScheduleStartMinutes,
+  SCHEDULES,
+  type ExportChecklistRecord,
+  type ExportFlowRecord,
+  type FlowActivity,
+  type FlowSelectableItem,
+  type ScheduleItem,
+} from "@/lib/agendaData";
 
 function buildDailyMarkdownExport(
   date: Date,
@@ -364,28 +119,6 @@ function getProgressColor(pct: number): string {
   return "#a0a0a0";
 }
 
-function getMonthFolder(date: Date): string {
-  return String(date.getMonth() + 1).padStart(2, "0");
-}
-
-function getWeekFolder(date: Date): string {
-  const weekDate = new Date(date);
-  weekDate.setHours(0, 0, 0, 0);
-  weekDate.setDate(weekDate.getDate() + 3 - ((weekDate.getDay() + 6) % 7));
-
-  const weekOne = new Date(weekDate.getFullYear(), 0, 4);
-  const weekNumber =
-    1 +
-    Math.round(
-      ((weekDate.getTime() - weekOne.getTime()) / 86400000 -
-        3 +
-        ((weekOne.getDay() + 6) % 7)) /
-        7
-    );
-
-  return String(weekNumber).padStart(2, "0");
-}
-
 function downloadBlobFile(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -403,9 +136,9 @@ export default function HomePage() {
   const { user, isLoaded: isUserLoaded } = useUser();
   const { isAuthenticated, isLoading: isConvexLoading } = useConvexAuth();
   const convex = useConvex();
+  const { isDark, toggleTheme } = useTheme();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [checked, setChecked] = useState<Record<string, boolean>>({});
-  const [isDark, setIsDark] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [flowActivityName, setFlowActivityName] = useState("");
   const [flowActivityCategory, setFlowActivityCategory] = useState(DEFAULT_FLOW_CATEGORY_KEY);
@@ -460,14 +193,6 @@ export default function HomePage() {
       }
     }
   );
-
-  useEffect(() => {
-    const stored = localStorage.getItem("theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const dark = stored ? stored === "dark" : prefersDark;
-    setIsDark(dark);
-    document.documentElement.classList.toggle("dark", dark);
-  }, []);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -581,13 +306,6 @@ export default function HomePage() {
     });
     resetFlowLogDraft();
     setShowLogForm(false);
-  }
-
-  function toggleTheme() {
-    const next = !isDark;
-    setIsDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("theme", next ? "dark" : "light");
   }
 
   const dayType = getDefaultDayType(currentDate);
@@ -1178,6 +896,12 @@ export default function HomePage() {
         >
           {isExporting ? "Preparing Archive..." : "Export Full Archive (.zip)"}
         </button>
+      </div>
+
+      <div className="bottom-nav-section">
+        <Link href="/averages" className="btn-nav">
+          View Averages
+        </Link>
       </div>
     </div>
   );
