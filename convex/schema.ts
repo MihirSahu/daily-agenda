@@ -33,11 +33,4 @@ export default defineSchema({
   })
     .index("by_user_date", ["userId", "date"])
     .index("by_userId", ["userId"]),
-
-  activityPresets: defineTable({
-    userId: v.string(),
-    name: v.string(),
-    icon: v.string(),
-    category: v.string(),
-  }).index("by_userId", ["userId"]),
 });
