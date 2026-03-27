@@ -46,6 +46,17 @@ interface ExportFlowRecord {
   updatedAt: string;
 }
 
+interface FlowSelectableItem {
+  id: string;
+  label: string;
+  category: string;
+  icon: string;
+}
+
+const DEFAULT_FLOW_CATEGORY_KEY = "work";
+const MULTISELECT_CATEGORY_KEY = "multiselect";
+const MULTISELECT_NAME_SEPARATOR = " + ";
+
 const FLOW_CATEGORIES = [
   { key: "work", label: "Work", icon: "💼" },
   { key: "fitness", label: "Fitness", icon: "💪" },
@@ -55,9 +66,15 @@ const FLOW_CATEGORIES = [
   { key: "routine", label: "Routine", icon: "☀️" },
   { key: "transit", label: "Transit", icon: "🚗" },
   { key: "free", label: "Free", icon: "✨" },
-];
+  { key: MULTISELECT_CATEGORY_KEY, label: "Multiselect", icon: "➕" },
+] as const;
+
+const FLOW_CATEGORY_BY_KEY = Object.fromEntries(
+  FLOW_CATEGORIES.map((category) => [category.key, category])
+) as Record<string, (typeof FLOW_CATEGORIES)[number]>;
 
 const FLOW_QUICK_ADD_ITEMS: ScheduleItem[] = [
+  { time: "", label: "Shower", icon: "🚿", type: "routine" },
   { time: "", label: "Errands", icon: "🛍️", type: "routine" },
 ];
 
@@ -118,6 +135,20 @@ const SCHEDULES: Record<string, ScheduleDefinition> = {
 
 const ALL_SCHEDULE_ITEMS = Object.values(SCHEDULES).flatMap((schedule) => schedule.data);
 
+const BUILTIN_FLOW_SELECT_ITEMS: FlowSelectableItem[] = Array.from(
+  new Map(
+    [...ALL_SCHEDULE_ITEMS, ...FLOW_QUICK_ADD_ITEMS].map((item) => [
+      item.label,
+      {
+        id: `builtin:${item.label}`,
+        label: item.label,
+        category: item.type,
+        icon: item.icon,
+      },
+    ])
+  ).values()
+);
+
 function getScheduleMeta(dayType: string): ScheduleDefinition {
   return SCHEDULES[dayType] || SCHEDULES.gym;
 }
@@ -132,6 +163,7 @@ const LIGHT_TYPE_COLORS: Record<string, TypeColor> = {
   growth: { bg: "#eef8f8", text: "#3a7d7d", accent: "#5aadad" },
   sleep: { bg: "#eeeef5", text: "#5555a0", accent: "#7777c2" },
   free: { bg: "#fdf0f4", text: "#a05070", accent: "#d06a90" },
+  multiselect: { bg: "#f3effb", text: "#6c53a5", accent: "#8e71cc" },
 };
 
 const DARK_TYPE_COLORS: Record<string, TypeColor> = {
@@ -144,6 +176,7 @@ const DARK_TYPE_COLORS: Record<string, TypeColor> = {
   growth: { bg: "#1a2e2e", text: "#6fc0c0", accent: "#4a9999" },
   sleep: { bg: "#1e1e30", text: "#9999d0", accent: "#6666aa" },
   free: { bg: "#301a22", text: "#d88aa5", accent: "#b85a78" },
+  multiselect: { bg: "#241d34", text: "#c3afea", accent: "#9c7be0" },
 };
 
 function displayDate(date: Date): string {
@@ -222,6 +255,17 @@ function formatTime(isoStr: string): string {
   });
 }
 
+function formatFlowCategoryLabel(category: string): string {
+  return (
+    FLOW_CATEGORY_BY_KEY[category]?.label ||
+    category.charAt(0).toUpperCase() + category.slice(1)
+  );
+}
+
+function formatFlowSelectionName(items: Array<Pick<FlowSelectableItem, "label">>): string {
+  return items.map((item) => item.label).join(MULTISELECT_NAME_SEPARATOR);
+}
+
 function parseScheduleStartMinutes(timeStr: string): number {
   const startPart = timeStr.split("–")[0].trim();
   const isPM = /PM/i.test(timeStr.split("–")[0]) || (/PM/i.test(timeStr) && !/AM/i.test(timeStr.split("–")[0]));
@@ -290,12 +334,12 @@ function buildDailyMarkdownExport(
 
     const activityLines = activities.map(
       (activity) =>
-        `| ${formatTime(activity.startedAt)} | ${activity.name} | ${activity.category} | ${formatDuration(activity.durationMs)} |`
+        `| ${formatTime(activity.startedAt)} | ${activity.name} | ${formatFlowCategoryLabel(activity.category)} | ${formatDuration(activity.durationMs)} |`
     );
 
     const summaryLines = Object.entries(categorySums)
       .sort(([, a], [, b]) => b - a)
-      .map(([category, ms]) => `- ${category}: ${formatDuration(ms)}`);
+      .map(([category, ms]) => `- ${formatFlowCategoryLabel(category)}: ${formatDuration(ms)}`);
 
     lines.push("## Flow Activity Log");
     lines.push("| Time | Activity | Category | Duration |");
@@ -364,13 +408,10 @@ export default function HomePage() {
   const [isDark, setIsDark] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [flowActivityName, setFlowActivityName] = useState("");
-  const [flowActivityCategory, setFlowActivityCategory] = useState("work");
+  const [flowActivityCategory, setFlowActivityCategory] = useState(DEFAULT_FLOW_CATEGORY_KEY);
+  const [selectedFlowItems, setSelectedFlowItems] = useState<FlowSelectableItem[]>([]);
   const [showLogForm, setShowLogForm] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [showAddPreset, setShowAddPreset] = useState(false);
-  const [newPresetName, setNewPresetName] = useState("");
-  const [newPresetIcon, setNewPresetIcon] = useState("⚡");
-  const [newPresetCategory, setNewPresetCategory] = useState("work");
   const dateStr = formatLocalDate(currentDate);
   const flowDayEndsAt = getLocalDayEndIso(currentDate);
   const loading = !isUserLoaded || isConvexLoading;
@@ -406,12 +447,6 @@ export default function HomePage() {
   const activateFlow = useMutation(api.flowSessions.activate);
   const logFlowActivity = useMutation(api.flowSessions.logActivity);
   const deactivateFlow = useMutation(api.flowSessions.deactivate);
-  const customPresets = useQuery(
-    api.activityPresets.list,
-    isAuthenticated ? {} : "skip"
-  );
-  const createPreset = useMutation(api.activityPresets.create);
-  const removePreset = useMutation(api.activityPresets.remove);
   const saveChecklist = useMutation(api.checklists.save).withOptimisticUpdate(
     (localStore, args) => {
       const existing = localStore.getQuery(api.checklists.getForDate, { date: args.date });
@@ -470,6 +505,14 @@ export default function HomePage() {
   const isFlowMode = !!flowSession && (flowSession.isActive || (flowSession.activities?.length > 0)) && !checklistOverride;
   const isFlowActive = !!flowSession?.isActive;
   const viewingToday = isToday(currentDate);
+  const hasMultiSelection = selectedFlowItems.length > 1;
+  const effectiveFlowActivityCategory = hasMultiSelection
+    ? MULTISELECT_CATEGORY_KEY
+    : flowActivityCategory;
+  const selectedFlowItemIds = useMemo(
+    () => new Set(selectedFlowItems.map((item) => item.id)),
+    [selectedFlowItems]
+  );
 
   const categorySummary = useMemo(() => {
     if (!flowSession?.activities?.length) return {};
@@ -497,15 +540,46 @@ export default function HomePage() {
     await deactivateFlow({ date: dateStr, skipTrailingActivity: true });
   }
 
+  function resetFlowLogDraft() {
+    setFlowActivityName("");
+    setFlowActivityCategory(DEFAULT_FLOW_CATEGORY_KEY);
+    setSelectedFlowItems([]);
+  }
+
+  function handleFlowActivityNameChange(nextName: string) {
+    setFlowActivityName(nextName);
+    if (selectedFlowItems.length > 0) {
+      setSelectedFlowItems([]);
+    }
+  }
+
+  function toggleFlowSelectableItem(item: FlowSelectableItem) {
+    const nextSelection = selectedFlowItemIds.has(item.id)
+      ? selectedFlowItems.filter((selectedItem) => selectedItem.id !== item.id)
+      : [...selectedFlowItems, item];
+
+    setSelectedFlowItems(nextSelection);
+    setFlowActivityName(
+      nextSelection.length > 0 ? formatFlowSelectionName(nextSelection) : ""
+    );
+
+    if (nextSelection.length === 0) {
+      setFlowActivityCategory(DEFAULT_FLOW_CATEGORY_KEY);
+    } else if (nextSelection.length === 1) {
+      setFlowActivityCategory(nextSelection[0].category);
+    } else {
+      setFlowActivityCategory(MULTISELECT_CATEGORY_KEY);
+    }
+  }
+
   async function handleLogActivity() {
     if (!flowActivityName.trim()) return;
     await logFlowActivity({
       date: dateStr,
       name: flowActivityName.trim(),
-      category: flowActivityCategory,
+      category: effectiveFlowActivityCategory,
     });
-    setFlowActivityName("");
-    setFlowActivityCategory("work");
+    resetFlowLogDraft();
     setShowLogForm(false);
   }
 
@@ -721,149 +795,43 @@ export default function HomePage() {
                       type="text"
                       placeholder="What did you just finish?"
                       value={flowActivityName}
-                      onChange={(e) => setFlowActivityName(e.target.value)}
+                      onChange={(e) => handleFlowActivityNameChange(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && handleLogActivity()}
                       autoFocus
                     />
                     <div className="flow-preset-section">
                       <div className="flow-preset-label">Quick add</div>
                       <div className="flow-preset-pills">
-                        {Array.from(
-                          new Map(
-                            [...ALL_SCHEDULE_ITEMS, ...FLOW_QUICK_ADD_ITEMS].map((item) => [item.label, item])
-                          ).values()
-                        ).map((item) => (
+                        {BUILTIN_FLOW_SELECT_ITEMS.map((item) => (
                           <button
-                            key={`schedule-${item.label}`}
-                            className={`flow-preset-pill${flowActivityName === item.label ? " active" : ""}`}
+                            key={item.id}
+                            className={`flow-preset-pill${selectedFlowItemIds.has(item.id) ? " active" : ""}`}
                             style={{
-                              background: flowActivityName === item.label
-                                ? TYPE_COLORS[item.type]?.accent
-                                : TYPE_COLORS[item.type]?.bg,
-                              color: flowActivityName === item.label
+                              background: selectedFlowItemIds.has(item.id)
+                                ? TYPE_COLORS[item.category]?.accent
+                                : TYPE_COLORS[item.category]?.bg,
+                              color: selectedFlowItemIds.has(item.id)
                                 ? "#fff"
-                                : TYPE_COLORS[item.type]?.text,
+                                : TYPE_COLORS[item.category]?.text,
                             }}
-                            onClick={() => {
-                              if (flowActivityName === item.label) {
-                                setFlowActivityName("");
-                                setFlowActivityCategory("work");
-                              } else {
-                                setFlowActivityName(item.label);
-                                setFlowActivityCategory(item.type);
-                              }
-                            }}
+                            onClick={() => toggleFlowSelectableItem(item)}
                           >
                             {item.icon} {item.label}
                           </button>
                         ))}
-                        {(customPresets || []).map((preset) => (
-                          <button
-                            key={`custom-${preset._id}`}
-                            className={`flow-preset-pill custom${flowActivityName === preset.name ? " active" : ""}`}
-                            style={{
-                              background: flowActivityName === preset.name
-                                ? TYPE_COLORS[preset.category]?.accent
-                                : TYPE_COLORS[preset.category]?.bg,
-                              color: flowActivityName === preset.name
-                                ? "#fff"
-                                : TYPE_COLORS[preset.category]?.text,
-                            }}
-                            onClick={() => {
-                              if (flowActivityName === preset.name) {
-                                setFlowActivityName("");
-                                setFlowActivityCategory("work");
-                              } else {
-                                setFlowActivityName(preset.name);
-                                setFlowActivityCategory(preset.category);
-                              }
-                            }}
-                          >
-                            {preset.icon} {preset.name}
-                            <span
-                              className="flow-preset-remove"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                removePreset({ id: preset._id });
-                              }}
-                            >
-                              ×
-                            </span>
-                          </button>
-                        ))}
-                        {!showAddPreset ? (
-                          <button
-                            className="flow-preset-pill add-preset"
-                            onClick={() => setShowAddPreset(true)}
-                          >
-                            + Custom
-                          </button>
-                        ) : (
-                          <div className="flow-add-preset-form">
-                            <input
-                              className="flow-preset-input"
-                              type="text"
-                              placeholder="Name"
-                              value={newPresetName}
-                              onChange={(e) => setNewPresetName(e.target.value)}
-                              autoFocus
-                            />
-                            <input
-                              className="flow-preset-input icon"
-                              type="text"
-                              placeholder="Icon"
-                              value={newPresetIcon}
-                              onChange={(e) => setNewPresetIcon(e.target.value)}
-                              style={{ width: "3rem", textAlign: "center" }}
-                            />
-                            <select
-                              className="flow-preset-select"
-                              value={newPresetCategory}
-                              onChange={(e) => setNewPresetCategory(e.target.value)}
-                            >
-                              {FLOW_CATEGORIES.map((cat) => (
-                                <option key={cat.key} value={cat.key}>
-                                  {cat.icon} {cat.label}
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              className="btn-flow-save"
-                              disabled={!newPresetName.trim()}
-                              onClick={async () => {
-                                await createPreset({
-                                  name: newPresetName.trim(),
-                                  icon: newPresetIcon,
-                                  category: newPresetCategory,
-                                });
-                                setNewPresetName("");
-                                setNewPresetIcon("⚡");
-                                setNewPresetCategory("work");
-                                setShowAddPreset(false);
-                              }}
-                            >
-                              Add
-                            </button>
-                            <button
-                              className="btn-flow-cancel"
-                              onClick={() => setShowAddPreset(false)}
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        )}
                       </div>
                     </div>
                     <div className="flow-category-pills">
                       {FLOW_CATEGORIES.map((cat) => (
                         <button
                           key={cat.key}
-                          className={`flow-category-pill ${flowActivityCategory === cat.key ? "active" : ""}`}
+                          className={`flow-category-pill ${effectiveFlowActivityCategory === cat.key ? "active" : ""}`}
+                          disabled={hasMultiSelection && cat.key !== MULTISELECT_CATEGORY_KEY}
                           style={{
-                            background: flowActivityCategory === cat.key
+                            background: effectiveFlowActivityCategory === cat.key
                               ? TYPE_COLORS[cat.key]?.accent
                               : TYPE_COLORS[cat.key]?.bg,
-                            color: flowActivityCategory === cat.key
+                            color: effectiveFlowActivityCategory === cat.key
                               ? "#fff"
                               : TYPE_COLORS[cat.key]?.text,
                           }}
@@ -877,7 +845,7 @@ export default function HomePage() {
                       <button className="btn-flow-save" onClick={handleLogActivity} disabled={!flowActivityName.trim()}>
                         Save
                       </button>
-                      <button className="btn-flow-cancel" onClick={() => { setShowLogForm(false); setFlowActivityName(""); }}>
+                      <button className="btn-flow-cancel" onClick={() => { setShowLogForm(false); resetFlowLogDraft(); }}>
                         Cancel
                       </button>
                     </div>
@@ -970,9 +938,9 @@ export default function HomePage() {
                 .map(([cat, ms]) => {
                   const colors = TYPE_COLORS[cat] || TYPE_COLORS.routine;
                   return (
-                    <div key={cat} className="flow-summary-row">
-                      <span className="flow-summary-dot" style={{ background: colors.accent }} />
-                      <span className="flow-summary-label">{cat}</span>
+                      <div key={cat} className="flow-summary-row">
+                        <span className="flow-summary-dot" style={{ background: colors.accent }} />
+                      <span className="flow-summary-label">{formatFlowCategoryLabel(cat)}</span>
                       <span className="flow-summary-duration">{formatDuration(ms)}</span>
                     </div>
                   );
@@ -1137,7 +1105,7 @@ export default function HomePage() {
                     <div key={cat} className="flow-summary-category">
                       <div className="flow-summary-row">
                         <span className="flow-summary-dot" style={{ background: colors.accent }} />
-                        <span className="flow-summary-label">{cat}</span>
+                        <span className="flow-summary-label">{formatFlowCategoryLabel(cat)}</span>
                         <span className="flow-summary-duration">{formatDuration(ms)}</span>
                       </div>
                       {catActivities.map((act, i) => (

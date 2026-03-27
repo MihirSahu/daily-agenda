@@ -8,7 +8,6 @@
  * @module
  */
 
-import type * as activityPresets from "../activityPresets.js";
 import type * as checklists from "../checklists.js";
 import type * as flowSessions from "../flowSessions.js";
 
@@ -19,7 +18,6 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  activityPresets: typeof activityPresets;
   checklists: typeof checklists;
   flowSessions: typeof flowSessions;
 }>;
