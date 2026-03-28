@@ -304,6 +304,28 @@ function normalizeTimestamp(value: unknown): string | null {
   return parseSupportedTimestamp(value)?.normalized ?? null;
 }
 
+function normalizeWakeDate(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  if (isValidDateKey(trimmed)) {
+    return trimmed;
+  }
+
+  const parsedTimestamp = parseSupportedTimestamp(trimmed);
+  if (parsedTimestamp && isValidDateKey(parsedTimestamp.dateKey)) {
+    return parsedTimestamp.dateKey;
+  }
+
+  return null;
+}
+
 function normalizeWindowDays(value: unknown): number | null {
   const normalized =
     typeof value === "number"
@@ -361,11 +383,9 @@ function deriveWakeDate(
   rawEndAt: unknown,
   rawStartAt: unknown,
 ): string | null {
-  if (typeof rawWakeDate === "string") {
-    const trimmed = rawWakeDate.trim();
-    if (isValidDateKey(trimmed)) {
-      return trimmed;
-    }
+  const normalizedWakeDate = normalizeWakeDate(rawWakeDate);
+  if (normalizedWakeDate) {
+    return normalizedWakeDate;
   }
 
   const candidates = [rawEndAt, rawStartAt];
