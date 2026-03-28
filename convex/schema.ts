@@ -33,4 +33,36 @@ export default defineSchema({
   })
     .index("by_user_date", ["userId", "date"])
     .index("by_userId", ["userId"]),
+
+  sleepNights: defineTable({
+    userId: v.string(),
+    date: v.string(),
+    totalSleepMinutes: v.number(),
+    sleepStartAt: v.string(),
+    sleepEndAt: v.string(),
+    sampleCount: v.number(),
+    source: v.string(),
+    lastIngestedAt: v.string(),
+    createdAt: v.string(),
+    updatedAt: v.string(),
+  })
+    .index("by_user_date", ["userId", "date"])
+    .index("by_userId", ["userId"]),
+
+  sleepSyncSources: defineTable({
+    userId: v.string(),
+    source: v.string(),
+    tokenId: v.string(),
+    tokenHash: v.string(),
+    tokenPreview: v.string(),
+    isActive: v.boolean(),
+    lastAttemptAt: v.optional(v.string()),
+    lastSuccessAt: v.optional(v.string()),
+    lastError: v.optional(v.string()),
+    lastWindowDays: v.optional(v.number()),
+    createdAt: v.string(),
+    updatedAt: v.string(),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_tokenId", ["tokenId"]),
 });

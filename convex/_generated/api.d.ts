@@ -10,6 +10,8 @@
 
 import type * as checklists from "../checklists.js";
 import type * as flowSessions from "../flowSessions.js";
+import type * as http from "../http.js";
+import type * as sleep from "../sleep.js";
 
 import type {
   ApiFromModules,
@@ -20,6 +22,8 @@ import type {
 declare const fullApi: ApiFromModules<{
   checklists: typeof checklists;
   flowSessions: typeof flowSessions;
+  http: typeof http;
+  sleep: typeof sleep;
 }>;
 
 /**

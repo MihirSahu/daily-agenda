@@ -899,6 +899,9 @@ export default function HomePage() {
       </div>
 
       <div className="bottom-nav-section">
+        <Link href="/sleep" className="btn-nav">
+          View Sleep
+        </Link>
         <Link href="/averages" className="btn-nav">
           View Averages
         </Link>
