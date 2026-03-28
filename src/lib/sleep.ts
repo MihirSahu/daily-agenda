@@ -88,6 +88,12 @@ export interface SleepMonthGrid {
   weekdayLabels: readonly string[];
 }
 
+export interface SleepMonthSection {
+  key: string;
+  title: string;
+  grid: SleepMonthGrid;
+}
+
 export interface SleepLongRangeGrid {
   cells: SleepGridCell[];
   monthLabels: SleepMonthLabel[];
@@ -513,23 +519,39 @@ export function buildMonthGrid(cells: SleepCalendarCell[]): SleepMonthGrid {
     return { cells: [], weekdayLabels: SLEEP_WEEKDAY_LABELS };
   }
 
-  const leadingPlaceholders = parseLocalDateKey(cells[0].date).getDay();
+  const monthStartDate = startOfMonth(cells[0].date);
+  const monthEndDate = endOfMonth(cells[0].date);
+  const visibleCells = new Map(cells.map((cell) => [cell.date, cell]));
+  const leadingPlaceholders = parseLocalDateKey(monthStartDate).getDay();
   const paddedCells: SleepGridCell[] = Array.from(
     { length: leadingPlaceholders },
-    (_, index) => createPlaceholderCell(`month-leading-${index}`),
+    (_, index) =>
+      createPlaceholderCell(`month-leading-${monthStartDate}-${index}`),
   );
 
-  for (const cell of cells) {
-    paddedCells.push({
-      ...cell,
-      key: cell.date,
-    });
+  for (
+    let dateKey = monthStartDate;
+    dateKey <= monthEndDate;
+    dateKey = addLocalDays(dateKey, 1)
+  ) {
+    const visibleCell = visibleCells.get(dateKey);
+    if (visibleCell) {
+      paddedCells.push({
+        ...visibleCell,
+        key: visibleCell.date,
+      });
+      continue;
+    }
+
+    paddedCells.push(createPlaceholderCell(`month-hidden-${dateKey}`));
   }
 
   const remainder = paddedCells.length % 7;
   if (remainder !== 0) {
     for (let index = 0; index < 7 - remainder; index += 1) {
-      paddedCells.push(createPlaceholderCell(`month-trailing-${index}`));
+      paddedCells.push(
+        createPlaceholderCell(`month-trailing-${monthEndDate}-${index}`),
+      );
     }
   }
 
@@ -537,6 +559,43 @@ export function buildMonthGrid(cells: SleepCalendarCell[]): SleepMonthGrid {
     cells: paddedCells,
     weekdayLabels: SLEEP_WEEKDAY_LABELS,
   };
+}
+
+export function build180DayMonthSections(
+  cells: SleepCalendarCell[],
+): SleepMonthSection[] {
+  if (cells.length === 0) {
+    return [];
+  }
+
+  const sections = new Map<string, SleepCalendarCell[]>();
+
+  for (const cell of cells) {
+    const date = parseLocalDateKey(cell.date);
+    const sectionKey = `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}`;
+    const sectionCells = sections.get(sectionKey);
+
+    if (sectionCells) {
+      sectionCells.push(cell);
+      continue;
+    }
+
+    sections.set(sectionKey, [cell]);
+  }
+
+  return Array.from(sections.entries())
+    .map(([key, sectionCells]) => ({
+      key,
+      title: parseLocalDateKey(sectionCells[0].date).toLocaleDateString(
+        "en-US",
+        {
+          month: "long",
+          year: "numeric",
+        },
+      ),
+      grid: buildMonthGrid(sectionCells),
+    }))
+    .reverse();
 }
 
 export function getSleepWebhookUrl(): string {

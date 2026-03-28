@@ -548,6 +548,36 @@ html.dark .average-bar-track {
   border: 1px solid var(--bg-card-border);
 }
 
+.sleep-header-content {
+  margin-bottom: 20px;
+}
+
+.sleep-header-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sleep-header-copy {
+  margin-top: 10px;
+}
+
+.sleep-header-copy h1 {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: var(--text-heading);
+}
+
+.sleep-header-copy .subtitle {
+  margin-top: 4px;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+}
+
 .sleep-panel-header,
 .sleep-heatmap-header {
   display: flex;
@@ -771,6 +801,10 @@ html.dark .average-bar-track {
   padding-bottom: 4px;
 }
 
+.sleep-180d-mobile {
+  display: none;
+}
+
 .sleep-heatmap-shell {
   min-width: fit-content;
 }
@@ -783,6 +817,7 @@ html.dark .average-bar-track {
 .sleep-calendar-weekdays,
 .sleep-week-grid,
 .sleep-month-grid {
+  width: 100%;
   min-width: 560px;
 }
 
@@ -809,6 +844,7 @@ html.dark .average-bar-track {
 }
 
 .sleep-calendar-cell {
+  box-sizing: border-box;
   min-height: 78px;
   padding: 10px;
   border: 1px solid var(--border);
@@ -835,7 +871,7 @@ button.sleep-calendar-cell:hover {
 }
 
 .sleep-calendar-cell.selected {
-  box-shadow: 0 0 0 2px var(--text);
+  box-shadow: inset 0 0 0 2px var(--text);
   border-color: transparent;
 }
 
@@ -940,6 +976,28 @@ button.sleep-calendar-cell:hover {
   pointer-events: none;
 }
 
+.sleep-month-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sleep-month-section-title {
+  margin-bottom: 10px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sleep-month-section-weekdays {
+  margin-bottom: 8px;
+}
+
+.sleep-month-section-grid {
+  min-width: 0;
+}
+
 .sleep-detail-card {
   margin-top: 14px;
   padding: 14px;
@@ -957,6 +1015,14 @@ button.sleep-calendar-cell:hover {
 }
 
 @media (max-width: 720px) {
+  .sleep-180d-desktop {
+    display: none;
+  }
+
+  .sleep-180d-mobile {
+    display: block;
+  }
+
   .sleep-pager {
     flex-wrap: wrap;
   }
@@ -969,19 +1035,40 @@ button.sleep-calendar-cell:hover {
   .sleep-calendar-weekdays,
   .sleep-week-grid,
   .sleep-month-grid {
-    min-width: 520px;
+    min-width: 0;
+  }
+
+  .sleep-calendar-shell {
+    overflow-x: visible;
+  }
+
+  .sleep-calendar-weekdays,
+  .sleep-week-grid,
+  .sleep-month-grid,
+  .sleep-month-section-grid {
+    gap: 6px;
   }
 
   .sleep-calendar-cell {
-    padding: 8px;
+    min-height: 70px;
+    padding: 8px 6px;
   }
 
   .sleep-week-grid .sleep-calendar-cell {
-    min-height: 88px;
+    min-height: 78px;
   }
 
   .sleep-month-grid .sleep-calendar-cell {
-    min-height: 64px;
+    min-height: 58px;
+  }
+
+  .sleep-calendar-day {
+    font-size: 12px;
+  }
+
+  .sleep-calendar-meta {
+    font-size: 10px;
+    line-height: 1.2;
   }
 }
 
@@ -1533,7 +1620,6 @@ html.dark .btn-flow-save {
     padding: 20px 16px;
   }
 
-  .averages-header,
   .sleep-panel-header,
   .sleep-heatmap-header {
     flex-direction: column;
@@ -1542,6 +1628,10 @@ html.dark .btn-flow-save {
 
   .averages-header .btn-theme {
     align-self: flex-end;
+  }
+
+  .sleep-header-copy {
+    margin-top: 12px;
   }
 
   .sleep-legend {
@@ -1556,6 +1646,10 @@ html.dark .btn-flow-save {
 
   .sleep-month-row {
     margin-left: 38px;
+  }
+
+  .sleep-month-stack {
+    gap: 14px;
   }
 
   .averages-range-toggle {
