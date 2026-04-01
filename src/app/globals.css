@@ -1364,6 +1364,10 @@ html.dark .flow-log-input:focus {
   margin-bottom: 12px;
 }
 
+.flow-composition-section {
+  margin-bottom: 12px;
+}
+
 .flow-preset-label {
   font-size: 10px;
   font-weight: 600;
@@ -1398,6 +1402,45 @@ html.dark .flow-log-input:focus {
 
 .flow-preset-pill.active {
   font-weight: 700;
+}
+
+.flow-composition-toggle {
+  display: inline-flex;
+  padding: 3px;
+  gap: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.flow-composition-pill {
+  padding: 5px 10px;
+  font-size: 10px;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+  letter-spacing: 0.2px;
+}
+
+.flow-composition-pill:hover {
+  background: var(--bg-card-border);
+}
+
+.flow-composition-pill.active {
+  background: #7c5cbf;
+  color: #fff;
+}
+
+html.dark .flow-composition-pill.active {
+  background: #a88ce0;
+  color: #121212;
 }
 
 .flow-category-pills {
@@ -1517,6 +1560,13 @@ html.dark .btn-flow-save {
   display: block;
 }
 
+.flow-activity-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .flow-activity-time {
   font-size: 11px;
   color: var(--text-tertiary);
@@ -1570,9 +1620,46 @@ html.dark .btn-flow-save {
   font-size: 12px;
 }
 
-.flow-summary-activity-name {
+.flow-summary-activity-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   flex: 1;
+}
+
+.flow-summary-activity-name {
+  min-width: 0;
   color: var(--text-secondary);
+}
+
+.flow-inline-header {
+  gap: 10px;
+}
+
+.flow-inline-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.flow-relation-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(124, 92, 191, 0.12);
+  color: #7c5cbf;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+html.dark .flow-relation-badge {
+  background: rgba(168, 140, 224, 0.18);
+  color: #cdb7f7;
 }
 
 .flow-summary-dot {

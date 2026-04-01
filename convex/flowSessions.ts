@@ -1,6 +1,18 @@
 import { query, mutation, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 
+const flowActivityCompositionValidator = v.union(
+  v.literal("single"),
+  v.literal("together"),
+  v.literal("sequential")
+);
+
+const flowActivityComponentValidator = v.object({
+  label: v.string(),
+  category: v.string(),
+  icon: v.string(),
+});
+
 const DEFAULT_DEACTIVATED_ACTIVITY = {
   name: "Unlabeled activity",
   category: "routine",
@@ -188,6 +200,8 @@ export const logActivity = mutation({
     date: v.string(),
     name: v.string(),
     category: v.string(),
+    compositionMode: v.optional(flowActivityCompositionValidator),
+    components: v.optional(v.array(flowActivityComponentValidator)),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -211,12 +225,40 @@ export const logActivity = mutation({
     const startTime = new Date(session.currentSegmentStart).getTime();
     const durationMs = Math.max(60000, now.getTime() - startTime);
 
+    if (args.components && args.components.length === 0) {
+      throw new Error("Flow activity components cannot be empty");
+    }
+
+    if (args.components) {
+      if (!args.compositionMode) {
+        throw new Error("Flow activity composition mode is required with components");
+      }
+
+      if (args.components.length === 1 && args.compositionMode !== "single") {
+        throw new Error("Single-component activities must use single composition");
+      }
+
+      if (
+        args.components.length > 1 &&
+        args.compositionMode !== "together" &&
+        args.compositionMode !== "sequential"
+      ) {
+        throw new Error(
+          "Multi-component activities must use together or sequential composition"
+        );
+      }
+    } else if (args.compositionMode) {
+      throw new Error("Flow activity composition mode requires components");
+    }
+
     const newActivity = {
       name: args.name,
       category: args.category,
       durationMs,
       startedAt: session.currentSegmentStart,
       loggedAt: now.toISOString(),
+      ...(args.compositionMode ? { compositionMode: args.compositionMode } : {}),
+      ...(args.components ? { components: args.components } : {}),
     };
 
     await ctx.db.patch(session._id, {

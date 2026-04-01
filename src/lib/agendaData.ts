@@ -30,6 +30,8 @@ export interface FlowActivity {
   durationMs: number;
   startedAt: string;
   loggedAt: string;
+  compositionMode?: FlowActivityComposition;
+  components?: FlowActivityComponent[];
 }
 
 export interface ExportFlowRecord {
@@ -46,9 +48,18 @@ export interface FlowSelectableItem {
   icon: string;
 }
 
+export type FlowActivityComposition = "single" | "together" | "sequential";
+
+export interface FlowActivityComponent {
+  label: string;
+  category: string;
+  icon: string;
+}
+
 export const DEFAULT_FLOW_CATEGORY_KEY = "work";
 export const MULTISELECT_CATEGORY_KEY = "multiselect";
 const MULTISELECT_NAME_SEPARATOR = " + ";
+const MULTISELECT_SEQUENTIAL_SEPARATOR = " -> ";
 
 export const FLOW_CATEGORIES = [
   { key: "work", label: "Work", icon: "💼" },
@@ -69,6 +80,8 @@ export const FLOW_CATEGORY_BY_KEY = Object.fromEntries(
 export const FLOW_QUICK_ADD_ITEMS: ScheduleItem[] = [
   { time: "", label: "Shower", icon: "🚿", type: "routine" },
   { time: "", label: "Errands", icon: "🛍️", type: "routine" },
+  { time: "", label: "Podcast", icon: "🎧", type: "growth" },
+  { time: "", label: "Snack", icon: "🍎", type: "meals" },
 ];
 
 const WEEKDAY_GYM: ScheduleItem[] = [
@@ -277,9 +290,41 @@ export function formatFlowCategoryLabel(category: string): string {
 }
 
 export function formatFlowSelectionName(
-  items: Array<Pick<FlowSelectableItem, "label">>
+  items: Array<Pick<FlowSelectableItem, "label">>,
+  compositionMode: FlowActivityComposition = "single"
 ): string {
-  return items.map((item) => item.label).join(MULTISELECT_NAME_SEPARATOR);
+  if (items.length === 0) return "";
+  if (items.length === 1) return items[0].label;
+
+  const separator =
+    compositionMode === "sequential"
+      ? MULTISELECT_SEQUENTIAL_SEPARATOR
+      : MULTISELECT_NAME_SEPARATOR;
+
+  return items.map((item) => item.label).join(separator);
+}
+
+export function formatFlowCompositionLabel(
+  compositionMode: Exclude<FlowActivityComposition, "single">
+): string {
+  return compositionMode === "together" ? "Together" : "Sequential";
+}
+
+export function getFlowActivityRelationLabel(
+  activity: Pick<FlowActivity, "compositionMode" | "components">
+): string | null {
+  if (!activity.components || activity.components.length <= 1) {
+    return null;
+  }
+
+  if (
+    activity.compositionMode !== "together" &&
+    activity.compositionMode !== "sequential"
+  ) {
+    return null;
+  }
+
+  return formatFlowCompositionLabel(activity.compositionMode);
 }
 
 export function parseScheduleStartMinutes(timeStr: string): number {

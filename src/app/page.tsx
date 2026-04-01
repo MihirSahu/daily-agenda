@@ -17,6 +17,7 @@ import {
   formatElapsed,
   formatFlowCategoryLabel,
   formatFlowSelectionName,
+  getFlowActivityRelationLabel,
   formatLocalDate,
   formatTime,
   getDefaultDayType,
@@ -34,6 +35,7 @@ import {
   type ExportChecklistRecord,
   type ExportFlowRecord,
   type FlowActivity,
+  type FlowActivityComposition,
   type FlowSelectableItem,
   type ScheduleItem,
 } from "@/lib/agendaData";
@@ -89,7 +91,9 @@ function buildDailyMarkdownExport(
 
     const activityLines = activities.map(
       (activity) =>
-        `| ${formatTime(activity.startedAt)} | ${activity.name} | ${formatFlowCategoryLabel(activity.category)} | ${formatDuration(activity.durationMs)} |`
+        `| ${formatTime(activity.startedAt)} | ${activity.name} | ${
+          getFlowActivityRelationLabel(activity) || "—"
+        } | ${formatFlowCategoryLabel(activity.category)} | ${formatDuration(activity.durationMs)} |`
     );
 
     const summaryLines = Object.entries(categorySums)
@@ -97,8 +101,8 @@ function buildDailyMarkdownExport(
       .map(([category, ms]) => `- ${formatFlowCategoryLabel(category)}: ${formatDuration(ms)}`);
 
     lines.push("## Flow Activity Log");
-    lines.push("| Time | Activity | Category | Duration |");
-    lines.push("|------|----------|----------|----------|");
+    lines.push("| Time | Activity | Relation | Category | Duration |");
+    lines.push("|------|----------|----------|----------|----------|");
     lines.push(...activityLines);
     lines.push("");
     lines.push("## Flow Category Summary");
@@ -132,6 +136,16 @@ function downloadBlobFile(filename: string, blob: Blob) {
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+function FlowRelationBadge({ activity }: { activity: FlowActivity }) {
+  const relationLabel = getFlowActivityRelationLabel(activity);
+
+  if (!relationLabel) {
+    return null;
+  }
+
+  return <span className="flow-relation-badge">{relationLabel}</span>;
+}
+
 export default function HomePage() {
   const { user, isLoaded: isUserLoaded } = useUser();
   const { isAuthenticated, isLoading: isConvexLoading } = useConvexAuth();
@@ -143,6 +157,8 @@ export default function HomePage() {
   const [flowActivityName, setFlowActivityName] = useState("");
   const [flowActivityCategory, setFlowActivityCategory] = useState(DEFAULT_FLOW_CATEGORY_KEY);
   const [selectedFlowItems, setSelectedFlowItems] = useState<FlowSelectableItem[]>([]);
+  const [flowCompositionMode, setFlowCompositionMode] =
+    useState<Exclude<FlowActivityComposition, "single">>("together");
   const [showLogForm, setShowLogForm] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const dateStr = formatLocalDate(currentDate);
@@ -269,12 +285,14 @@ export default function HomePage() {
     setFlowActivityName("");
     setFlowActivityCategory(DEFAULT_FLOW_CATEGORY_KEY);
     setSelectedFlowItems([]);
+    setFlowCompositionMode("together");
   }
 
   function handleFlowActivityNameChange(nextName: string) {
     setFlowActivityName(nextName);
     if (selectedFlowItems.length > 0) {
       setSelectedFlowItems([]);
+      setFlowCompositionMode("together");
     }
   }
 
@@ -282,27 +300,61 @@ export default function HomePage() {
     const nextSelection = selectedFlowItemIds.has(item.id)
       ? selectedFlowItems.filter((selectedItem) => selectedItem.id !== item.id)
       : [...selectedFlowItems, item];
+    const nextHasMultiSelection = nextSelection.length > 1;
+    const nextCompositionMode: Exclude<FlowActivityComposition, "single"> =
+      nextHasMultiSelection && selectedFlowItems.length > 1
+        ? flowCompositionMode
+        : "together";
 
     setSelectedFlowItems(nextSelection);
     setFlowActivityName(
-      nextSelection.length > 0 ? formatFlowSelectionName(nextSelection) : ""
+      formatFlowSelectionName(
+        nextSelection,
+        nextHasMultiSelection ? nextCompositionMode : "single"
+      )
     );
 
     if (nextSelection.length === 0) {
       setFlowActivityCategory(DEFAULT_FLOW_CATEGORY_KEY);
+      setFlowCompositionMode("together");
     } else if (nextSelection.length === 1) {
       setFlowActivityCategory(nextSelection[0].category);
+      setFlowCompositionMode("together");
     } else {
       setFlowActivityCategory(MULTISELECT_CATEGORY_KEY);
+      setFlowCompositionMode(nextCompositionMode);
+    }
+  }
+
+  function handleFlowCompositionModeChange(
+    nextMode: Exclude<FlowActivityComposition, "single">
+  ) {
+    setFlowCompositionMode(nextMode);
+    if (selectedFlowItems.length > 1) {
+      setFlowActivityName(formatFlowSelectionName(selectedFlowItems, nextMode));
     }
   }
 
   async function handleLogActivity() {
     if (!flowActivityName.trim()) return;
+    const selectedComponents = selectedFlowItems.map(({ label, category, icon }) => ({
+      label,
+      category,
+      icon,
+    }));
+    const compositionMode =
+      selectedComponents.length === 0
+        ? undefined
+        : selectedComponents.length === 1
+          ? "single"
+          : flowCompositionMode;
+
     await logFlowActivity({
       date: dateStr,
       name: flowActivityName.trim(),
       category: effectiveFlowActivityCategory,
+      ...(compositionMode ? { compositionMode } : {}),
+      ...(selectedComponents.length > 0 ? { components: selectedComponents } : {}),
     });
     resetFlowLogDraft();
     setShowLogForm(false);
@@ -539,6 +591,30 @@ export default function HomePage() {
                         ))}
                       </div>
                     </div>
+                    {hasMultiSelection && (
+                      <div className="flow-composition-section">
+                        <div className="flow-preset-label">Multiselect relation</div>
+                        <div className="flow-composition-toggle">
+                          {([
+                            { key: "together", label: "Together" },
+                            { key: "sequential", label: "Sequential" },
+                          ] as const).map((option) => (
+                            <button
+                              key={option.key}
+                              type="button"
+                              className={`flow-composition-pill${
+                                flowCompositionMode === option.key ? " active" : ""
+                              }`}
+                              onClick={() =>
+                                handleFlowCompositionModeChange(option.key)
+                              }
+                            >
+                              {option.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div className="flow-category-pills">
                       {FLOW_CATEGORIES.map((cat) => (
                         <button
@@ -631,9 +707,12 @@ export default function HomePage() {
                         style={{ background: colors.bg, borderLeftColor: colors.accent }}
                       >
                         <div className="flow-activity-info">
-                          <span className="flow-activity-name" style={{ color: colors.text }}>
-                            {entry.activity.name}
-                          </span>
+                          <div className="flow-activity-title-row">
+                            <span className="flow-activity-name" style={{ color: colors.text }}>
+                              {entry.activity.name}
+                            </span>
+                            <FlowRelationBadge activity={entry.activity} />
+                          </div>
                           <span className="flow-activity-time">
                             {formatTime(entry.activity.startedAt)} — {formatTime(entry.activity.loggedAt)}
                           </span>
@@ -793,10 +872,13 @@ export default function HomePage() {
                     >
                       <div className="flow-inline-badge">⚡</div>
                       <div className="item-content">
-                        <div className="item-header">
-                          <span className="item-label" style={{ color: colors.text }}>
-                            {entry.activity.name}
-                          </span>
+                        <div className="item-header flow-inline-header">
+                          <div className="flow-inline-title">
+                            <span className="item-label" style={{ color: colors.text }}>
+                              {entry.activity.name}
+                            </span>
+                            <FlowRelationBadge activity={entry.activity} />
+                          </div>
                           <span className="flow-inline-duration">{formatDuration(entry.activity.durationMs)}</span>
                         </div>
                         <div className="item-time">
@@ -828,7 +910,10 @@ export default function HomePage() {
                       </div>
                       {catActivities.map((act, i) => (
                         <div key={i} className="flow-summary-activity">
-                          <span className="flow-summary-activity-name">{act.name}</span>
+                          <div className="flow-summary-activity-main">
+                            <span className="flow-summary-activity-name">{act.name}</span>
+                            <FlowRelationBadge activity={act} />
+                          </div>
                           <span className="flow-summary-duration">{formatDuration(act.durationMs)}</span>
                         </div>
                       ))}
