@@ -1,6 +1,18 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+const flowActivityCompositionValidator = v.union(
+  v.literal("single"),
+  v.literal("together"),
+  v.literal("sequential")
+);
+
+const flowActivityComponentValidator = v.object({
+  label: v.string(),
+  category: v.string(),
+  icon: v.string(),
+});
+
 export default defineSchema({
   checklists: defineTable({
     userId: v.string(),
@@ -25,6 +37,8 @@ export default defineSchema({
         durationMs: v.number(),
         startedAt: v.string(),
         loggedAt: v.string(),
+        compositionMode: v.optional(flowActivityCompositionValidator),
+        components: v.optional(v.array(flowActivityComponentValidator)),
       })
     ),
     switchedToChecklist: v.optional(v.boolean()),
