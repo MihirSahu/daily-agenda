@@ -146,6 +146,11 @@ function FlowRelationBadge({ activity }: { activity: FlowActivity }) {
   return <span className="flow-relation-badge">{relationLabel}</span>;
 }
 
+const DEFAULT_MULTISELECT_COMPOSITION_MODE: Exclude<
+  FlowActivityComposition,
+  "single"
+> = "sequential";
+
 export default function HomePage() {
   const { user, isLoaded: isUserLoaded } = useUser();
   const { isAuthenticated, isLoading: isConvexLoading } = useConvexAuth();
@@ -158,7 +163,9 @@ export default function HomePage() {
   const [flowActivityCategory, setFlowActivityCategory] = useState(DEFAULT_FLOW_CATEGORY_KEY);
   const [selectedFlowItems, setSelectedFlowItems] = useState<FlowSelectableItem[]>([]);
   const [flowCompositionMode, setFlowCompositionMode] =
-    useState<Exclude<FlowActivityComposition, "single">>("together");
+    useState<Exclude<FlowActivityComposition, "single">>(
+      DEFAULT_MULTISELECT_COMPOSITION_MODE
+    );
   const [showLogForm, setShowLogForm] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const dateStr = formatLocalDate(currentDate);
@@ -285,14 +292,14 @@ export default function HomePage() {
     setFlowActivityName("");
     setFlowActivityCategory(DEFAULT_FLOW_CATEGORY_KEY);
     setSelectedFlowItems([]);
-    setFlowCompositionMode("together");
+    setFlowCompositionMode(DEFAULT_MULTISELECT_COMPOSITION_MODE);
   }
 
   function handleFlowActivityNameChange(nextName: string) {
     setFlowActivityName(nextName);
     if (selectedFlowItems.length > 0) {
       setSelectedFlowItems([]);
-      setFlowCompositionMode("together");
+      setFlowCompositionMode(DEFAULT_MULTISELECT_COMPOSITION_MODE);
     }
   }
 
@@ -304,7 +311,7 @@ export default function HomePage() {
     const nextCompositionMode: Exclude<FlowActivityComposition, "single"> =
       nextHasMultiSelection && selectedFlowItems.length > 1
         ? flowCompositionMode
-        : "together";
+        : DEFAULT_MULTISELECT_COMPOSITION_MODE;
 
     setSelectedFlowItems(nextSelection);
     setFlowActivityName(
@@ -316,10 +323,10 @@ export default function HomePage() {
 
     if (nextSelection.length === 0) {
       setFlowActivityCategory(DEFAULT_FLOW_CATEGORY_KEY);
-      setFlowCompositionMode("together");
+      setFlowCompositionMode(DEFAULT_MULTISELECT_COMPOSITION_MODE);
     } else if (nextSelection.length === 1) {
       setFlowActivityCategory(nextSelection[0].category);
-      setFlowCompositionMode("together");
+      setFlowCompositionMode(DEFAULT_MULTISELECT_COMPOSITION_MODE);
     } else {
       setFlowActivityCategory(MULTISELECT_CATEGORY_KEY);
       setFlowCompositionMode(nextCompositionMode);
@@ -596,8 +603,8 @@ export default function HomePage() {
                         <div className="flow-preset-label">Multiselect relation</div>
                         <div className="flow-composition-toggle">
                           {([
-                            { key: "together", label: "Together" },
                             { key: "sequential", label: "Sequential" },
+                            { key: "together", label: "Together" },
                           ] as const).map((option) => (
                             <button
                               key={option.key}
