@@ -81,6 +81,7 @@ export const FLOW_QUICK_ADD_ITEMS: ScheduleItem[] = [
   { time: "", label: "Shower", icon: "🚿", type: "routine" },
   { time: "", label: "Errands", icon: "🛍️", type: "routine" },
   { time: "", label: "Podcast", icon: "🎧", type: "growth" },
+  { time: "", label: "Life Admin", icon: "🗂️", type: "growth" },
   { time: "", label: "Snack", icon: "🍎", type: "meals" },
 ];
 
