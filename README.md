@@ -2,6 +2,10 @@
 
 A fullstack Next.js app for tracking your daily routine with Clerk authentication and Convex real-time backend.
 
+**Showcase:** [agenda-showcase.mihirsahu.sh](https://agenda-showcase.mihirsahu.sh) (the showcase site lives in [`website/`](website))
+
+![Daily checklist, flow tracking and sleep history](docs/screenshots/features.png)
+
 ## Features
 
 - **3 schedule types**: Gym Day, Boulder Day, Weekend — toggle between them
@@ -162,4 +166,4 @@ convex/
 
 ## Customizing the Schedule
 
-Edit the schedule arrays in `src/app/page.tsx` — each item has a `time`, `label`, `icon`, and `type` (which determines the color coding).
+Edit the schedule arrays in `src/lib/agendaData.ts` — each item has a `time`, `label`, `icon`, and `type` (which determines the color coding).
