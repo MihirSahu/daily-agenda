@@ -1,0 +1,615 @@
+/* ─── Design tokens (copied verbatim from main app) ─────────────────────── */
+:root {
+  --bg: #fafaf8;
+  --bg-card: #fff;
+  --bg-card-border: #eee;
+  --text: #2a2a2a;
+  --text-secondary: #888;
+  --text-tertiary: #aaa;
+  --text-heading: #1a1a1a;
+  --text-muted: #555;
+  --border: #ddd;
+  --border-hover: #bbb;
+  --btn-bg: #2a2a2a;
+  --btn-text: #fafaf8;
+  --btn-hover: #444;
+  --input-focus: #2a2a2a;
+  --error-bg: #fef2f2;
+  --error-text: #c53030;
+  --progress-track: #f0f0ef;
+  --checkbox-border: #ccc;
+  --streak-empty: #f0f0ef;
+  --streak-none: #e0e0de;
+  color-scheme: light dark;
+
+  /* Website-specific extras */
+  --flow-accent: #7c5cbf;
+  --flow-accent-dark: #a88ce0;
+  --site-max-width: 900px;
+}
+
+html.dark {
+  --bg: #121212;
+  --bg-card: #1e1e1e;
+  --bg-card-border: #2a2a2a;
+  --text: #e0e0e0;
+  --text-secondary: #999;
+  --text-tertiary: #777;
+  --text-heading: #f0f0f0;
+  --text-muted: #bbb;
+  --border: #333;
+  --border-hover: #555;
+  --btn-bg: #e0e0e0;
+  --btn-text: #121212;
+  --btn-hover: #ccc;
+  --input-focus: #e0e0e0;
+  --error-bg: #2d1515;
+  --error-text: #f87171;
+  --progress-track: #2a2a2a;
+  --checkbox-border: #555;
+  --streak-empty: #2a2a2a;
+  --streak-none: #333;
+}
+
+/* ─── Base reset (copied verbatim from main app) ─────────────────────────── */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "IBM Plex Mono", "SF Mono", "Fira Code", monospace;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* ─── Theme toggle button (copied verbatim from main app) ────────────────── */
+.btn-theme {
+  padding: 8px 10px;
+  font-size: 14px;
+  background: none;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  line-height: 1;
+}
+
+.btn-theme:hover {
+  border-color: var(--border-hover);
+}
+
+/* ─── Site layout ─────────────────────────────────────────────────────────── */
+.site-wrapper {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.site-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+}
+
+.site-nav-inner {
+  max-width: var(--site-max-width);
+  margin: 0 auto;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.site-nav-logo {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text-heading);
+}
+
+.site-content {
+  max-width: var(--site-max-width);
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* ─── Hero ────────────────────────────────────────────────────────────────── */
+.hero {
+  padding: 80px 0 72px;
+  text-align: center;
+}
+
+.hero-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--flow-accent);
+  margin-bottom: 20px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(124, 92, 191, 0.1);
+}
+
+html.dark .hero-eyebrow {
+  color: var(--flow-accent-dark);
+  background: rgba(168, 140, 224, 0.12);
+}
+
+.hero h1 {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(38px, 6vw, 58px);
+  font-weight: 700;
+  letter-spacing: -1.5px;
+  color: var(--text-heading);
+  line-height: 1.08;
+  margin-bottom: 22px;
+}
+
+.hero-tagline {
+  font-size: clamp(14px, 2vw, 17px);
+  color: var(--text-secondary);
+  max-width: 480px;
+  margin: 0 auto 16px;
+  line-height: 1.6;
+}
+
+.hero-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  letter-spacing: 0.4px;
+}
+
+/* ─── Section shared ──────────────────────────────────────────────────────── */
+.section-title {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin-bottom: 24px;
+}
+
+/* ─── Features section ────────────────────────────────────────────────────── */
+.features-section {
+  padding: 64px 0 72px;
+  border-top: 1px solid var(--border);
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.feature-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.feature-card-body {
+  padding: 20px 20px 14px;
+}
+
+.feature-card-icon {
+  font-size: 24px;
+  margin-bottom: 10px;
+  display: block;
+}
+
+.feature-card-title {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text-heading);
+  margin-bottom: 6px;
+}
+
+.feature-card-desc {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* ─── Feature mockup container ────────────────────────────────────────────── */
+/* Always renders in light mode — represents a screenshot of the app */
+.feature-mockup {
+  margin: 0 12px 12px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fafaf8;
+  border: 1px solid #e0e0de;
+  font-family: "IBM Plex Mono", "SF Mono", monospace;
+  color: #2a2a2a;
+}
+
+/* ─── Checklist mockup ────────────────────────────────────────────────────── */
+.mockup-header {
+  padding: 9px 12px 7px;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mockup-header-title {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1a1a1a;
+  letter-spacing: -0.2px;
+}
+
+.mockup-header-sub {
+  font-size: 9px;
+  color: #aaa;
+  letter-spacing: 0.3px;
+}
+
+.mockup-progress-bar {
+  padding: 9px 12px 8px;
+  border-bottom: 1px solid #eee;
+}
+
+.mockup-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: #888;
+  margin-bottom: 5px;
+}
+
+.mockup-progress-label span:last-child {
+  font-weight: 600;
+}
+
+.mockup-progress-track {
+  height: 5px;
+  background: #f0f0ef;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.mockup-progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: #4a7c3f;
+  transition: width 0.4s ease;
+}
+
+.mockup-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border-left: 2.5px solid transparent;
+}
+
+.mockup-checkbox {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  border-radius: 3px;
+  border: 1.5px solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mockup-item-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.mockup-item-label {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.mockup-item-time {
+  font-size: 9px;
+  color: #bbb;
+  margin-top: 1px;
+}
+
+.mockup-streak-row {
+  padding: 7px 12px 9px;
+  border-top: 1px solid #eee;
+}
+
+.mockup-streak-label {
+  font-size: 8px;
+  color: #bbb;
+  margin-bottom: 4px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.mockup-streak-cells {
+  display: flex;
+  gap: 3px;
+}
+
+.mockup-streak-cell {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* ─── Flow mockup ─────────────────────────────────────────────────────────── */
+.mockup-flow-stopwatch {
+  text-align: center;
+  padding: 18px 12px 12px;
+  border-bottom: 1px solid #eee;
+}
+
+.mockup-flow-time {
+  font-size: 34px;
+  font-weight: 600;
+  font-family: "IBM Plex Mono", monospace;
+  letter-spacing: 2px;
+  color: #1a1a1a;
+  line-height: 1;
+}
+
+.mockup-flow-sublabel {
+  font-size: 8px;
+  color: #bbb;
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+}
+
+.mockup-log-btn {
+  margin-top: 10px;
+  padding: 6px 16px;
+  background: #7c5cbf;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  cursor: default;
+  font-family: "IBM Plex Mono", monospace;
+}
+
+.mockup-category-pills {
+  padding: 8px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid #eee;
+}
+
+.mockup-cat-pill {
+  padding: 3px 7px;
+  font-size: 9px;
+  font-weight: 600;
+  border-radius: 5px;
+  white-space: nowrap;
+  font-family: "IBM Plex Mono", monospace;
+}
+
+.mockup-activity-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  border-left: 2.5px solid transparent;
+  gap: 8px;
+}
+
+.mockup-activity-name {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.mockup-activity-meta {
+  font-size: 9px;
+  color: #bbb;
+  margin-top: 1px;
+}
+
+.mockup-activity-duration {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: #888;
+  flex-shrink: 0;
+}
+
+/* ─── Sleep mockup ─────────────────────────────────────────────────────────── */
+.mockup-sleep-header {
+  padding: 9px 12px 8px;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.mockup-sleep-title {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+
+.mockup-sleep-subtitle {
+  font-size: 9px;
+  color: #aaa;
+}
+
+.mockup-heatmap {
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+
+.mockup-heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(26, 10px);
+  grid-template-rows: repeat(7, 10px);
+  grid-auto-flow: column;
+  gap: 2px;
+}
+
+.mockup-heatmap-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.mockup-sleep-stats {
+  padding: 8px 12px 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  border-top: 1px solid #eee;
+}
+
+.mockup-stat {
+  text-align: center;
+}
+
+.mockup-stat-value {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.mockup-stat-label {
+  font-size: 8px;
+  color: #aaa;
+  margin-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ─── Tech stack section ──────────────────────────────────────────────────── */
+.tech-section {
+  padding: 56px 0 64px;
+  border-top: 1px solid var(--border);
+}
+
+.tech-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tech-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.2px;
+}
+
+.tech-chip-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* ─── Footer ──────────────────────────────────────────────────────────────── */
+.site-footer {
+  padding: 28px 0 36px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.footer-credit {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.hero-meta a {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.footer-private-note {
+  text-decoration: none;
+}
+
+.hero-meta a:hover,
+a.footer-private-note:hover {
+  color: var(--text-secondary);
+  text-decoration: underline;
+}
+
+.footer-private-note {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  letter-spacing: 0.3px;
+}
+
+/* ─── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 720px) {
+  .hero {
+    padding: 52px 0 48px;
+  }
+
+  .features-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .site-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero h1 {
+    letter-spacing: -0.8px;
+  }
+
+  .site-content {
+    padding: 0 16px;
+  }
+
+  .site-nav {
+    padding: 0 16px;
+  }
+}
